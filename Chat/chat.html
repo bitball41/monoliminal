@@ -7937,6 +7937,41 @@ void main() {
     // Only Conno (the owner account "connor") can moderate the role holder.
     const SMT_JUDGE = 'connor';
     const isConno = () => !!me && String(me.username || '').toLowerCase() === SMT_JUDGE && staffRoleOf(me) === 'owner';
+    const CONNO_ACCOUNT_ID = 'bdb52c42-e826-4009-8c9f-294e903c7c57';
+    let shadowbanReady = false;
+    const shadowbannedUsers = new Set();
+    const canManageShadowbans = () => isConno() && me.user_id === CONNO_ACCOUNT_ID;
+    function canShadowbanUser(username) {
+      return canManageShadowbans() && shadowbanReady && username !== me.username
+        && !['luna', 'quotebot'].includes(String(username).toLowerCase());
+    }
+    async function loadShadowbans() {
+      shadowbanReady = false;
+      shadowbannedUsers.clear();
+      if (!canManageShadowbans()) return;
+      const { data, error } = await sb.rpc('chat_list_shadowbans');
+      if (error || !Array.isArray(data)) return;
+      data.forEach(username => shadowbannedUsers.add(username));
+      shadowbanReady = true;
+    }
+    function toggleShadowban(username) {
+      if (!canShadowbanUser(username)) return;
+      const enabled = !shadowbannedUsers.has(username);
+      confirmAction({
+        title: enabled ? `Shadowban @${username}?` : `Remove @${username}'s shadowban?`,
+        text: enabled
+          ? 'Their messages will be visible to you and to them. Other members will not see them. They will stay in the member sidebar.'
+          : 'Their messages will become visible to other members again.',
+        danger: enabled,
+        onConfirm: async () => {
+          const { data, error } = await sb.rpc('chat_set_shadowban', { p_target_username: username, p_enabled: enabled });
+          if (error || data !== true) { toast({ type: 'error', text: error?.message || 'Could not change the shadowban.' }); return; }
+          if (enabled) shadowbannedUsers.add(username); else shadowbannedUsers.delete(username);
+          toast({ type: 'success', text: enabled ? `@${username} is shadowbanned.` : `@${username}'s shadowban was removed.` });
+          if ($('settings-dialog').open) await renderAdminTab();
+        },
+      });
+    }
     // A timeout from Conno sticks: the holder cannot lift it themselves.
     const timeoutIsFromConno = t => String(t?.timeout_by || '').toLowerCase() === SMT_JUDGE;
     function canClearTimeoutOf(target) {
@@ -9194,7 +9229,7 @@ void main() {
       if (appSettings.app_enabled === 'false' && !isOwner()) { showMaintenance(); return; }
 
       // Only identities and channel navigation are needed to read the first chat.
-      await Promise.all([loadProfiles(), loadChannels(), loadStaffRoles()]);
+      await Promise.all([loadProfiles(), loadChannels(), loadStaffRoles(), loadShadowbans(), validateAccountInbox()]);
       profiles.set(me.username, { ...profiles.get(me.username), ...me });
       lastListRefreshAt = Date.now();
 
@@ -15770,6 +15805,15 @@ void main() {
         if ($('settings-dialog').open && isOwner()) renderOwnerTab();
         return;
       }
+      if (row.key === 'message_visibility_epoch') {
+        if (canManageShadowbans()) { void loadShadowbans(); return; }
+        // A fresh document discards in-flight history/search/voice reads too.
+        // Preserve drafts and presence; no shadowban identity is broadcast.
+        snapshotComposer(currentView);
+        inbox = inbox.filter(item => !item.msgId); saveInbox();
+        location.reload();
+        return;
+      }
       if (row.key === 'force_refresh_at') { handleAppUpdateSignal(row.value); return; }
       if (row.key === 'app_enabled' && row.value === 'false' && !isOwner()) { showMaintenance(); return; }
       if (row.key === 'announcement') renderAnnouncement();
@@ -17610,6 +17654,7 @@ void main() {
       } else if (timedOut && isSuperMegaTuff() && canClearTimeoutOf(p)) {
         modHtml += `<button class="secondary-button" type="button" data-hc-act="untimeout">Remove timeout</button>`;
       }
+      if (canShadowbanUser(username)) modHtml += `<button class="secondary-button" type="button" data-hc-act="shadowban">${shadowbannedUsers.has(username) ? 'Remove shadowban' : 'Shadowban'}</button>`;
       modRow.innerHTML = modHtml ? '<div class="profile-menu-label">Moderation</div>' + modHtml : '';
       modRow.hidden = !modHtml;
       qsa('[data-hc-act]', menu).forEach(button => button.setAttribute('role', 'menuitem'));
@@ -17651,6 +17696,7 @@ void main() {
         }
         else if (act === 'untimeout') { hidePopovers(); applyTimeout(username, 0); }
         else if (act === 'kick') { hidePopovers(); kickUser(username); }
+        else if (act === 'shadowban') { hidePopovers(); toggleShadowban(username); }
         else if (act === 'ban') { hidePopovers(); banUser(username); }
         else if (act === 'delete-account') { hidePopovers(); staffDeleteAccount(username); }
       };
@@ -19456,6 +19502,7 @@ void main() {
       return [...profiles.values()].filter(p => !p.is_banned && !isHiddenBot(p.username)).sort((a, b) => displayNameOf(a).localeCompare(displayNameOf(b))).map(p => `<div class="console-person" data-staff-search="${esc(`${p.username} ${displayNameOf(p)} ${STAFF_ROLE_META[staffRoleOf(p)]?.label || ''}`.toLowerCase())}">
         ${avatarHtml(p, 'avatar-sm', false)}<div class="grow">${consolePersonNameHtml(p)}<small>@${esc(p.username)} · ${esc(STAFF_ROLE_META[staffRoleOf(p)]?.label || 'Member')}</small></div>
         ${canModerateUser(p) ? `<select data-staff-action="${esc(p.username)}" aria-label="Moderate ${esc(displayNameOf(p))}"><option value="">Actions…</option><option value="timeout">Timeout 10 minutes</option>${isStaff() ? '<option value="kick">Kick</option>' : ''}${canBanUsers() ? '<option value="ban">Ban</option>' : ''}</select>` : '<span class="console-protected">Protected</span>'}
+        ${canShadowbanUser(p.username) ? `<button class="secondary-button" type="button" data-shadowban-user="${esc(p.username)}">${shadowbannedUsers.has(p.username) ? 'Remove shadowban' : 'Shadowban'}</button>` : ''}
       </div>`).join('');
     }
     function consoleCommunityStats() {
@@ -19475,11 +19522,14 @@ void main() {
         const { data, error } = await sb.rpc('chat_get_moderation_state');
         if (request !== staffRenderGeneration || !isStaff()) return;
         if (error) throw error;
+        if (canManageShadowbans()) await loadShadowbans();
+        if (request !== staffRenderGeneration || !isStaff()) return;
         const banned = data?.banned || [], timeouts = data?.timed_out || [];
         const moderation = consoleCard('Member directory', 'Find a member and choose an action. Your role limits who you can moderate.', `<div class="field"><label for="staff-member-search">Find a member</label><input id="staff-member-search" type="search" placeholder="Name, username, or staff role"></div><div class="console-member-list">${staffMemberRows()}</div><p id="staff-member-empty" class="field-help" hidden>No matching members.</p>`)
           + consoleCard('Active timeouts', 'Temporary restrictions currently in effect.', `<div class="console-list">${timeouts.map(u => `<div class="console-person"><div class="grow"><strong>@${esc(u.username)}</strong><small>Until ${esc(new Date(u.timeout_until).toLocaleString())} · by @${esc(u.timeout_by || '?')}</small></div>${canClearTimeoutOf(u.username) ? `<button class="secondary-button" type="button" data-clear-timeout="${esc(u.username)}">Clear timeout</button>` : ''}</div>`).join('') || '<p class="console-empty">No active timeouts.</p>'}</div>`)
           + (canBanUsers() ? consoleCard('Banned accounts', 'Review a ban or allow an account to return.', `<div class="console-list">${banned.map(u => `<div class="console-person"><div class="grow"><strong>@${esc(u.username)}</strong><small>${esc(u.ban_reason || 'No reason provided')} · by @${esc(u.banned_by || '?')}</small></div><button class="secondary-button" type="button" data-unban="${esc(u.username)}">Unban</button></div>`).join('') || '<p class="console-empty">No banned accounts.</p>'}</div>`) : '');
-        const panels = [{ id: 'members', label: 'Members', html: moderation },
+        const shadowbanPanel = canManageShadowbans() && shadowbanReady ? consoleCard('Shadowbans', 'Only you can manage these. Members stay in the sidebar; their messages are visible to you and to them.', `<div class="console-list">${[...shadowbannedUsers].map(username => `<div class="console-person"><div class="grow"><strong>@${esc(username)}</strong></div><button class="secondary-button" type="button" data-shadowban-user="${esc(username)}">Remove shadowban</button></div>`).join('') || '<p class="console-empty">No shadowbanned accounts.</p>'}</div>`) : '';
+        const panels = [{ id: 'members', label: 'Members', html: moderation + shadowbanPanel },
           { id: 'badges', label: 'Badges & roles', html: consoleCard('Member badges', 'Cosmetic badges are separate from staff permissions.', subRoleManagerHtml()) + (canManageStaffRoles() && !isOwner() ? consoleCard('Staff hierarchy', 'Manage roles below your own rank.', `<div class="admin-list">${staffRoleRowsHtml()}</div>`) : '') }];
         if (canManageChannels()) panels.push({ id: 'channels', label: 'Channels & filters', html:
           consoleCard('Community channels', 'Edit public channels, categories, and speaking permissions.', `<button class="secondary-button" id="staff-channel-add" type="button">Create channel</button><div class="console-list">${channels.filter(ch => ![VOICE_CHANNEL_ID,FOLLOWING_CHANNEL].includes(ch.id)).map(ch => `<div class="console-person"><div class="grow"><strong>${esc(ch.icon || '#')} ${esc(ch.label)}</strong><small>${esc(ch.kind || 'chat')} · ${esc(ch.category || 'Uncategorized')}</small></div><button class="secondary-button" data-console-channel="${esc(ch.id)}" type="button">Edit</button></div>`).join('')}</div>`)
@@ -19509,6 +19559,7 @@ void main() {
             toast({ type: 'error', text: error?.message || 'Could not publish.' });
           } finally { button.disabled = false; }
         });
+        qsa('[data-shadowban-user]', el).forEach(button => button.addEventListener('click', () => toggleShadowban(button.dataset.shadowbanUser)));
         $('staff-member-search').addEventListener('input', event => { const q = event.target.value.trim().replace(/^@/,'').toLowerCase(); let visible = 0; qsa('[data-staff-search]', el).forEach(row => { row.hidden = !!q && !row.dataset.staffSearch.includes(q); if (!row.hidden) visible++; }); $('staff-member-empty').hidden = visible > 0; });
         qsa('[data-staff-action]', el).forEach(select => select.addEventListener('change', async () => { const action = select.value, username = select.dataset.staffAction; select.value = ''; if (action === 'timeout') { await applyTimeout(username,10); renderAdminTab(); } if (action === 'kick') kickUser(username); if (action === 'ban') banUser(username); }));
         qsa('[data-clear-timeout]', el).forEach(button => button.addEventListener('click', async () => { button.disabled = true; try { await applyTimeout(button.dataset.clearTimeout, 0); await renderAdminTab(); } finally { button.disabled = false; } }));
@@ -19875,6 +19926,21 @@ void main() {
       inbox = validInbox(LS.get(inboxStorageKey(), []));
       // The legacy shared inbox has no account identity, so leave it untouched.
       updateInboxBadge();
+    }
+    async function validateAccountInbox() {
+      const owner = me?.username;
+      const candidates = inbox.filter(item => item.msgId);
+      if (!candidates.length) return;
+      // Never redisplay persisted message text until its current access is checked.
+      inbox = inbox.filter(item => !item.msgId);
+      updateInboxBadge();
+      const { data, error } = await sb.rpc('chat_visible_inbox_ids', { p_ids: [...new Set(candidates.map(item => item.msgId))] });
+      if (me?.username !== owner) return;
+      if (!error && Array.isArray(data)) {
+        const visible = new Set(data);
+        inbox.push(...candidates.filter(item => visible.has(item.msgId)));
+      }
+      saveInbox();
     }
     function saveInbox() {
       if (!me || inboxOwner !== me.username) return;
