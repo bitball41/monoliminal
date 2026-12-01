@@ -83,7 +83,8 @@ test('backend repairs preserve visibility, inboxes, privileges and every analyti
     await db.exec('reset role');
     // Later migrations may add tables with their own policies; existing ones stay the same.
     const existingTables = [...new Set(once.map(row => row.tablename))];
-    assert.deepEqual((await db.query("select tablename,policyname,qual,with_check from pg_policies where schemaname='public' and tablename = any($1) order by tablename,policyname", [existingTables])).rows, once);
+    // Shadowbans add restrictive read policies; the existing policies must remain intact.
+    assert.deepEqual((await db.query("select tablename,policyname,qual,with_check from pg_policies where schemaname='public' and tablename = any($1) order by tablename,policyname", [existingTables])).rows.filter(row => !['messages_shadow_read','dm_messages_shadow_read','forum_shadow_read'].includes(row.policyname)), once);
     assert.deepEqual(await query("select tgname from pg_trigger where tgname like 'chat_analytics_%'"), []);
     assert.deepEqual(await query(`select p.proname from pg_proc p join pg_namespace n on n.oid=p.pronamespace
       where n.nspname in ('public','private') and p.proname in ('chat_get_analytics','chat_analytics_summary','chat_record_activity','chat_capture_message_fact','chat_capture_signup_fact')`), []);
