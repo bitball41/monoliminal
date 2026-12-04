@@ -2,150 +2,55 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#390606">
-<meta name="application-name" content="Corazon Games">
-<meta name="description" content="Corazon Games launcher, part of the Corazon platform by Crimson Heart.">
-<title>Corazon Games</title>
-<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23390606'/%3E%3Cpath d='M32 47.5 18.6 34.4a8.6 8.6 0 0 1 12.2-12.2l1.2 1.2 1.2-1.2a8.6 8.6 0 0 1 12.2 12.2z' fill='%23fff1f0'/%3E%3C/svg%3E">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Courgette&family=Montserrat:wght@600;700;800&display=swap" rel="stylesheet">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<meta name="description" content="Open Liminal Games from Corazón.">
+<title>Liminal Games | Corazón</title>
 <style>
-*{box-sizing:border-box}body{margin:0;height:100vh;display:grid;place-items:center;background:#390606;color:#fff1f0;font:14px Montserrat,system-ui,sans-serif}.loader{text-align:center}.logo{margin:0 0 18px;color:#fff1f0;font-family:Courgette,cursive;font-size:36px;font-weight:400;line-height:1.24;letter-spacing:0}.track{width:220px;height:3px;margin:auto;overflow:hidden;border-radius:9px;background:#fff1f01a}.bar{width:15%;height:100%;border-radius:9px;background:#fff1f0;animation:load 1.2s ease-in-out infinite}.status{margin-top:14px;color:#fff1f08c;font-size:11px;font-weight:600;letter-spacing:.08em;text-transform:uppercase}.error{max-width:340px;color:#ffc9c4;line-height:1.5;white-space:pre-line}button{margin-top:14px;padding:8px 18px;border:1px solid #fff1f0;border-radius:999px;background:#fff1f0;color:#230404;font:inherit;font-size:12px;font-weight:700;cursor:pointer}button:focus-visible{outline:2px solid #f4a6a1;outline-offset:4px}@keyframes load{50%{width:85%}100%{width:15%;transform:translateX(185px)}}@media (prefers-reduced-motion:reduce){.bar{animation:none;width:65%}}
+  :root{color-scheme:dark;--background:#100b0c;--surface:#1a1113;--text:#fff4f4;--muted:#ccb9bc;--line:#4c3036;--accent:#ff909c;--button:#ffa1aa;--dark:#260d11;--focus:#fbc8ce}
+  *,*::before,*::after{box-sizing:border-box}
+  body{margin:0;min-height:100vh;min-height:100svh;display:grid;place-items:center;padding:clamp(1rem,5vw,5rem);font:1rem/1.55 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:var(--text);background:radial-gradient(ellipse at 84% 8%,#390606 0%,var(--background) 54%)}
+  main{width:min(100%,49rem);background:var(--surface);border:1px solid var(--line);border-radius:1.5rem;overflow:hidden;box-shadow:0 1.5rem 5rem #0006}
+  .topline{display:flex;align-items:center;justify-content:space-between;gap:1rem;padding:1.05rem clamp(1rem,4vw,2.6rem);border-bottom:1px solid var(--line)}
+  .brand,.label{display:flex;align-items:center;gap:.65rem;font-size:.76rem;font-weight:700;letter-spacing:.12em;text-transform:uppercase}
+  .brand{color:var(--text)}
+  .brand svg{width:1rem;height:1rem;color:var(--accent)}
+  .label{color:var(--muted);letter-spacing:.09em}
+  .content{padding:clamp(1.5rem,6vw,4.25rem) clamp(1rem,5vw,2.6rem);display:grid;grid-template-columns:minmax(0,1fr) minmax(5rem,10rem);gap:clamp(1rem,4vw,3rem);align-items:center}
+  .eyebrow{color:var(--accent);font-size:.72rem;font-weight:750;letter-spacing:.18em;text-transform:uppercase;margin:0 0 .65rem}
+  h1{margin:0;font-size:clamp(2.5rem,9vw,5rem);line-height:.99;letter-spacing:-.075em;text-wrap:balance}
+  .intro{color:var(--muted);max-width:32ch;margin:1.1rem 0 1.8rem;text-wrap:pretty}
+  .graphic{display:grid;place-items:center;aspect-ratio:1;border:1px solid #6a363f;border-radius:28%;background:linear-gradient(145deg,#4c161d,#2a1116);color:var(--accent)}
+  .graphic svg{width:55%;height:55%}
+  .actions{display:flex;flex-wrap:wrap;align-items:center;gap:.75rem 1.1rem}
+  .primary{display:inline-flex;align-items:center;justify-content:center;gap:.75rem;min-height:3rem;padding:.7rem 1.15rem;border-radius:.7rem;background:var(--button);color:var(--dark);font-weight:800;text-decoration:none}
+  .primary:hover{background:#ffb7c0}
+  a:focus-visible{outline:2px solid var(--focus);outline-offset:4px}
+  .primary svg{width:1.05rem;height:1.05rem}
+  .notice{font-size:.84rem;color:var(--muted);margin:0;padding:1.1rem clamp(1rem,5vw,2.6rem);border-top:1px solid var(--line)}
+  .notice a{color:var(--accent);text-underline-offset:.2em;font-weight:650}
+  @media(max-width:28rem){.content{grid-template-columns:1fr}.graphic{grid-row:1;width:4rem}.topline{padding-inline:1rem}.primary{width:100%}}
+  @media(prefers-reduced-motion:no-preference){.primary{transition:background-color 120ms ease}}
 </style>
 </head>
 <body>
-<main class="loader" id="loader" role="status" aria-live="polite">
-  <div class="logo">Corazon Games</div>
-  <div class="track"><div class="bar"></div></div>
-  <div class="status">Starting launcher...</div>
+<main aria-labelledby="title">
+  <header class="topline">
+    <span class="brand"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 20.5S3 15.2 3 9.5a4.75 4.75 0 0 1 9-2.15A4.75 4.75 0 0 1 21 9.5c0 5.7-9 11-9 11Z"/></svg> Corazón</span>
+    <span class="label">Launcher</span>
+  </header>
+  <div class="content">
+    <div>
+      <p class="eyebrow">Game Library</p>
+      <h1 id="title">Liminal Games</h1>
+      <p class="intro">Browse the game library and pick something to play.</p>
+      <div class="actions">
+        <a class="primary" href="games.html">Browse Games <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12h15m-6-6 6 6-6 6"/></svg></a>
+      </div>
+    </div>
+    <div class="graphic" aria-hidden="true"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M16 15h16c5 0 7 3 8 7l2 10c1 5-4 7-7 3l-4-4H17l-4 4c-3 4-8 2-7-3l2-10c1-4 3-7 8-7z"/><path d="M14 23h8m-4-4v8m13-3h.01m5 0h.01"/></svg></div>
+  </div>
+  <footer><p class="notice">Using Supabase Storage? <a href="https://supabase.com/dashboard/project/qxmrbfezwxhmzrrfnwsp/storage/files/buckets/liminal-apps?preview=games.html">Review or download the app in Supabase</a>. Keep both HTML files in the same folder when opening locally.</p></footer>
 </main>
-<iframe id="games-frame" allow="autoplay; fullscreen; gamepad; clipboard-write; accelerometer; gyroscope" style="position:fixed;inset:0;visibility:hidden;width:100%;height:100%;border:none;"></iframe>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js" crossorigin="anonymous"></script>
-<script>
-const CDN="https://trsirhyucncmyyfyiuje.supabase.co/storage/v1/object/public/liminal-apps/games.html";
-const SUPABASE_URL="https://ucgjwrjqmexenmrpbdkh.supabase.co";
-const SUPABASE_PUBLISHABLE_KEY="sb_publishable_BODuji68eJDK34su6xVuwg_B_tXwFaL";
-const LAUNCHER_VERSION=2;
-// Games watches its own key so a chat force-refresh does not yank players out
-// of a running game (and vice versa).
-const REFRESH_KEY="games_force_refresh_at";
-const STAGES={connecting:"Connecting to server...",downloading:"Downloading latest version...",opening:"Opening Corazon Games..."};
-const LOADER_HTML='<div class="logo">Corazon Games</div><div class="track"><div class="bar"></div></div><div class="status">Starting launcher...</div>';
-let revealFallback=0;
-let bootSequence=0;
-let lastRefreshSignal="";
-let refreshSignalReady=false;
-function setStage(stage){
-  window.LIMINAL_STAGE=stage;
-  document.documentElement.dataset.stage=stage;
-  const status=document.querySelector("#loader .status");
-  if(status)status.textContent=STAGES[stage]||stage;
-}
-// Restore the animated loader markup. Needed before a (re)boot because the
-// error path replaces the loader's contents, which would otherwise leave
-// setStage() unable to find .status and the spinner gone on Retry.
-function showLoader(){
-  const loader=document.getElementById("loader");
-  loader.innerHTML=LOADER_HTML;
-  loader.style.display="";
-}
-function revealGames(){
-  clearTimeout(revealFallback);
-  document.getElementById("loader").style.display="none";
-  document.getElementById("games-frame").style.visibility="visible";
-}
-window.addEventListener("message",event=>{
-  const iframe=document.getElementById("games-frame");
-  if(event.source!==iframe.contentWindow||!event.data)return;
-  if(event.data.type==="liminal:games:hello"){
-    iframe.contentWindow.postMessage({type:"liminal:launcher:hello",version:LAUNCHER_VERSION},"*");
-  }
-  if(event.data.type==="liminal:games:ready")revealGames();
-  if(event.data.type==="liminal:games:force-refresh"){
-    iframe.contentWindow.postMessage({type:"liminal:launcher:refreshing",requestedAt:event.data.requestedAt},"*");
-    requestForceRefresh(event.data.requestedAt);
-  }
-});
-function requestForceRefresh(value){
-  const signal=String(value||"").trim();
-  if(!signal||signal===lastRefreshSignal)return;
-  lastRefreshSignal=signal;
-  refreshSignalReady=true;
-  boot(signal);
-}
-async function checkForceRefresh(initialize=false){
-  if(!window.supabase)return;
-  try{
-    const client=window.liminalControlClient;
-    const {data}=await client.from("app_settings").select("value").eq("key",REFRESH_KEY).maybeSingle();
-    if(!data)return;
-    if(initialize&&!refreshSignalReady){
-      lastRefreshSignal=String(data.value||"").trim();
-      refreshSignalReady=true;
-      return;
-    }
-    requestForceRefresh(data.value);
-  }catch{}
-}
-async function watchForceRefresh(){
-  if(!window.supabase)return;
-  const client=window.supabase.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY,{auth:{persistSession:false,autoRefreshToken:false}});
-  window.liminalControlClient=client;
-  await checkForceRefresh(true);
-  client.channel("liminal-games-launcher-controls")
-    .on("postgres_changes",{event:"*",schema:"public",table:"app_settings",filter:"key=eq."+REFRESH_KEY},payload=>{
-      const row=payload.new;
-      if(row)requestForceRefresh(row.value);
-    })
-    .subscribe(status=>{if(status==="SUBSCRIBED")checkForceRefresh();});
-  setInterval(checkForceRefresh,30000);
-}
-async function boot(refreshToken=Date.now()){
-  const sequence=++bootSequence;
-  clearTimeout(revealFallback);
-  showLoader();
-  document.getElementById("games-frame").style.visibility="hidden";
-  if(!window.name.startsWith("liminal-games-launcher:"))window.name="liminal-games-launcher:"+location.href;
-  setStage("connecting");
-  try{
-    const controller=new AbortController();
-    const timeout=setTimeout(()=>controller.abort(),15000);
-    let response;
-    try{
-      response=await fetch(CDN+"?refresh="+encodeURIComponent(refreshToken),{cache:"no-store",signal:controller.signal});
-    }finally{
-      clearTimeout(timeout);
-    }
-    if(!response.ok)throw new Error("Server returned "+response.status);
-    setStage("downloading");
-    const html=await response.text();
-    if(sequence!==bootSequence)return;
-    setStage("opening");
-    const iframe=document.getElementById("games-frame");
-    iframe.srcdoc=html;
-    // Backstop if the stash never posts liminal:games:ready.
-    revealFallback=setTimeout(revealGames,3500);
-  }catch(error){
-    if(sequence!==bootSequence)return;
-    const failedAt=window.LIMINAL_STAGE;
-    const message=error.name==="AbortError"?"The server did not respond within 15 seconds.":error.message;
-    setStage("error");
-    const loader=document.getElementById("loader");
-    loader.replaceChildren();
-    const msg=document.createElement("div");
-    msg.className="error";
-    msg.textContent="Could not load Corazon Games.\n"+message+"\n(failed while "+failedAt+")";
-    const retry=document.createElement("button");
-    retry.type="button";
-    retry.textContent="Retry";
-    retry.addEventListener("click",()=>boot());
-    loader.append(msg,retry);
-  }
-}
-boot();
-watchForceRefresh();
-</script>
 </body>
 </html>
