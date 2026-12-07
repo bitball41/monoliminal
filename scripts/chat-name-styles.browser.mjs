@@ -95,7 +95,7 @@ try {
   await page.evaluate(()=>applyDyslexic(false));
   await page.evaluate(()=>{window.__failSave=true});
   await page.locator('#set-name-font').selectOption('rounded');
-  await page.waitForFunction(()=>$('profile-save-status').textContent==='Could not save changes.');
+  await page.waitForFunction(()=>$('profile-save-status').textContent==='Could not save your profile. Try again.');
   assert.equal(await page.evaluate(()=>me.name_style.font),'mono','a failed write does not change the saved profile');
   await page.evaluate(()=>{window.__failSave=false});
   await page.locator('#name-style-reset').click();
@@ -115,6 +115,46 @@ try {
   assert.equal(await moves('#offscreen-name .display-name','--name-mix'),false,'offscreen names stay still');
   await page.evaluate(()=>document.querySelector('#offscreen-name').remove());
   await page.screenshot({path:path.join(output,'conversation-desktop.png')});
+  await page.evaluate(() => {
+    const from = sb.from;
+    sb.from = table => {
+      if (table !== 'profiles') return from(table);
+      return {
+        select: (...args) => from(table).select(...args),
+        update: patch => {
+          const query = {
+            eq: () => query,
+            is: () => query,
+            select: () => query,
+            maybeSingle: async () => ({ data: { username: me.username, ...structuredClone(patch) } }),
+          };
+          return query;
+        },
+      };
+    };
+    profileLooksAvailable = true;
+    openSettings('profile');
+  });
+  await page.locator('#profile-look-add').click();
+  await page.waitForFunction(() => me.profile_looks?.looks.length === 1 && Boolean(profileLookSelection));
+  const firstLook = await page.locator('#profile-look-select').inputValue();
+  await page.locator('#set-display-name').fill('Alternate display name');
+  await page.waitForFunction(() => me.profile_looks.looks[0].display_name === 'Alternate display name');
+  assert.equal(await page.evaluate(() => me.display_name), 'Connor');
+  await page.locator('#profile-look-select').selectOption('');
+  await page.waitForFunction(() => profileLookSelection === '' && $('set-display-name').value === 'Connor');
+  await page.locator('#profile-look-add').click();
+  await page.waitForFunction(() => me.profile_looks.looks.length === 2 && Boolean(profileLookSelection));
+  await page.locator('#profile-look-toggle').click();
+  await page.waitForFunction(() => me.profile_looks.enabled && $('profile-look-toggle').getAttribute('aria-checked') === 'true');
+  await page.locator('#profile-look-select').selectOption(firstLook);
+  await page.waitForFunction(() => $('set-display-name').value === 'Alternate display name');
+  await page.locator('#profile-look-toggle').click();
+  await page.waitForFunction(() => !me.profile_looks.enabled);
+  await page.locator('#profile-look-select').selectOption('');
+  await page.waitForFunction(() => profileLookSelection === '');
+  await page.locator('[data-close-dialog="settings-dialog"]').click();
+  console.log('Saved Looks browser checks passed: creation, independent editing, switching, and rotation toggle.');
   await page.setViewportSize({width:320,height:740});
   await page.emulateMedia({reducedMotion:'reduce'});
   await page.evaluate(()=>{applyTheme('monolight'); openSettings('profile');});

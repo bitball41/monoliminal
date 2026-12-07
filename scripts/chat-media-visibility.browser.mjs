@@ -35,6 +35,7 @@ const fixture = `<!doctype html><html><head><style>${styles}</style><style>
 </div><script>
   const qsa = (selector, root = document) => Array.from(root.querySelectorAll(selector));
   const esc = value => String(value).replaceAll('&', '&amp;').replaceAll('"', '&quot;').replaceAll('<', '&lt;');
+  const profileLookOf = profile => profile;
   ${ringCode}
   const profile = {ring: JSON.stringify({type:'image',url:'https://media.test/ring.gif',anim:true})};
   const ring = ringMarkup(profile);
