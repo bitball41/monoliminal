@@ -3120,9 +3120,6 @@ button:focus-visible, a:focus-visible, [role="button"]:focus-visible { outline: 
 #settings-dialog .settings-details { margin: 24px 0 0; border-top: 1px solid var(--line); }
 #settings-dialog .settings-details summary { min-height: 48px; padding: 15px 2px; cursor: pointer; color: var(--text-soft); font-family: var(--font-ui); font-size: .78rem; font-weight: 700; }
 #settings-dialog .settings-details[open] summary { color: var(--text); }
-#profile-editor-fields, #profile-appearance-fields { min-inline-size: 0; margin: 0; padding: 0; border: 0; }
-#profile-looks .field { margin-bottom: 8px; }
-#profile-looks .toggle-row { min-height: 48px; margin-bottom: 0; }
 #settings-dialog .privacy-copy { padding: 0 2px 16px; }
 #settings-dialog .settings-danger-title { color: var(--danger); }
 #settings-dialog .settings-save-bar { flex: 0 0 auto; padding: 10px 22px; border-top: 1px solid var(--line); background: var(--panel-strong); color: var(--muted); font-size: .72rem; text-align: left; }
@@ -3952,7 +3949,6 @@ html[data-theme="corazon"] .auth-brand .brand-subtitle { color: var(--accent-str
 
       <section id="tab-profile" role="tabpanel" aria-labelledby="settings-tab-profile">
         <div class="settings-section-title">Your profile</div>
-        <fieldset id="profile-editor-fields" aria-label="Profile settings" disabled>
         <div class="pfp-row">
           <button class="avatar avatar-lg" id="set-pfp-preview" type="button" aria-label="Upload avatar" title="Upload avatar"></button>
           <div class="pfp-actions">
@@ -4009,26 +4005,6 @@ html[data-theme="corazon"] .auth-brand .brand-subtitle { color: var(--accent-str
           <div class="inline-fields"><input id="set-profile-accent" type="color" value="#a855f7"><button class="secondary-button" type="button" id="set-profile-accent-clear">Use theme colour</button></div>
           <div class="field-help" id="set-profile-accent-help">Colours your profile card, and its banner when you have no banner image.</div>
         </div>
-        </fieldset>
-        <div id="profile-looks" hidden>
-          <div class="field">
-            <label for="profile-look-select">Edit profile</label>
-            <select id="profile-look-select"><option value="">Main profile</option></select>
-          </div>
-          <div class="settings-actions-row">
-            <button class="secondary-button" id="profile-look-add" type="button">Add look</button>
-            <button class="ghost-button" id="profile-look-remove" type="button" hidden>Delete look</button>
-          </div>
-          <p class="field-help settings-lead">Add a copy of the profile you’re editing. Changes save to the selected profile as you edit.</p>
-          <div class="toggle-row">
-            <div class="toggle-copy">
-              <div class="toggle-title" id="profile-look-toggle-label">Rotate looks</div>
-              <div class="toggle-sub" id="profile-look-toggle-help">Add at least two looks to rotate them every 3–5 hours.</div>
-            </div>
-            <button class="switch" id="profile-look-toggle" type="button" role="switch" aria-checked="false" aria-labelledby="profile-look-toggle-label" aria-describedby="profile-look-toggle-help"></button>
-          </div>
-        </div>
-        <fieldset id="profile-appearance-fields" aria-label="Profile appearance" disabled>
         <div class="settings-section-title settings-separator">More customization</div>
         <div class="settings-subtitle">Profile banner</div>
         <button class="banner-preview" id="set-banner-preview" type="button" aria-label="Upload profile banner"><span>Upload a banner</span></button>
@@ -4089,7 +4065,6 @@ html[data-theme="corazon"] .auth-brand .brand-subtitle { color: var(--accent-str
           <div class="settings-actions-row"><button class="ghost-button" id="name-style-reset" type="button">Reset name style</button></div>
           <p class="field-help">Everyone sees your style. Animations pause offscreen and respect reduced motion. Your @handle stays the same.</p>
         </div>
-        </fieldset>
       </section>
 
       <section id="tab-status" role="tabpanel" aria-labelledby="settings-tab-status" hidden>
@@ -5489,11 +5464,6 @@ void main() {
     const APP_VERSION = "6.1";
     const SUPABASE_URL = 'https://qxmrbfezwxhmzrrfnwsp.supabase.co';
     const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_yvvqDCsBapN3zatLQOjIaA_I4Amj1bc';
-    const RETIRED_SUPABASE_ORIGINS = new Set([
-      'https://trsirhyucncmyyfyiuje.supabase.co',
-      'https://ucgjwrjqmexenmrpbdkh.supabase.co',
-    ]);
-    const CHAT_LAUNCHER_PATH = '/storage/v1/object/public/liminal-apps/liminal-chat-launcher.html';
     const HIDDEN_BOT_USERNAME = 'Luna';
     // QuoteBot has no login. The server posts as it through chat_post_quote.
     const QUOTE_BOT_USERNAME = 'QuoteBot';
@@ -5791,12 +5761,9 @@ void main() {
     const AVATAR_CACHE = 'liminal-avatars-v1';
     const avatarLoads = new Map(), avatarFailures = new Map(), avatarBlobUrls = new Map();
     const avatarUsage = { persistentHits: 0, memoryHits: 0, fetches: 0, failures: 0 };
-    function avatarUrl(profile, full = false) {
-      const look = profileLookOf(profile);
-      return (!full && look?.pfp_thumbnail) || look?.pfp || '';
-    }
+    function avatarUrl(profile, full = false) { return (!full && profile?.pfp_thumbnail) || profile?.pfp || ''; }
     function avatarImageHtml(profile, full = false) {
-      const url = avatarUrl(profile, full), initials = esc(initialsOf(profileLookOf(profile)?.display_name || profile?.username));
+      const url = avatarUrl(profile, full), initials = esc(initialsOf(profile?.display_name || profile?.username));
       return initials + (url ? `<img data-avatar-src="${esc(url)}" alt="" decoding="async" loading="lazy">` : '');
     }
     async function cachedAvatarUrl(url) {
@@ -5899,7 +5866,7 @@ void main() {
       const img = avatarImageHtml(p, sizeClass === 'avatar-lg');
       const dot = withDot ? `<span class="presence-dot" data-status="${esc(presenceStatusOf(p.username))}"></span>` : '';
       const ring = ringMarkup(p);
-      return `<span class="avatar ${sizeClass}${ring.cls}" data-profile-avatar="${esc(p.username || '')}"${ring.style}>${img}${dot}</span>`;
+      return `<span class="avatar ${sizeClass}${ring.cls}"${ring.style}>${img}${dot}</span>`;
     }
 
     let emojiSegmenter = null;
@@ -7421,7 +7388,7 @@ void main() {
       force_refresh_at: '1970-01-01T00:00:00.000Z',
       turn_servers: '',
       min_chat_launcher_version: '2',
-      launcher_download_url: SUPABASE_URL + CHAT_LAUNCHER_PATH,
+      launcher_download_url: 'https://qxmrbfezwxhmzrrfnwsp.supabase.co/storage/v1/object/public/liminal-apps/liminal-chat-launcher.html',
       launcher_migrate_message: 'This Corazon Chat file is out of date and can no longer sign in.\n\nDownload the new launcher, replace this file, and open that instead. Your account and messages are unchanged.',
     };
     let bannedWords = [];
@@ -7820,9 +7787,8 @@ void main() {
       const statusHtml = `<span class="status-ball" style="background:${status.color}" aria-hidden="true"></span><span class="workspace-status-label">${esc(label)}</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>`;
       if (statusButton._statusHtml !== statusHtml) { statusButton.innerHTML = statusHtml; statusButton._statusHtml = statusHtml; }
       statusButton.setAttribute('aria-label', 'Change status: ' + label);
-      const bio = profileLookOf(me).bio;
-      $('workspace-bio').textContent = bio || '';
-      $('workspace-bio').hidden = !bio;
+      $('workspace-bio').textContent = me.bio || '';
+      $('workspace-bio').hidden = !me.bio;
       const items = inbox.filter(inboxItemVisible).slice(0, 3);
       const html = items.length ? items.map(item => `<button class="workspace-inbox-item ${item.read ? '' : 'unread'}" type="button" data-workspace-inbox="${esc(item.id)}">${esc(item.from === 'system' ? 'Corazon' : displayNameOf(item.from))} · ${esc(item.text || inboxLocation(item))}</button>`).join('') : '<p class="workspace-inbox-empty">No notifications yet.</p>';
       const preview = $('workspace-inbox-preview');
@@ -8471,13 +8437,13 @@ void main() {
       return null;
     }
     function ringMarkup(profile) {
-      const r = parseRing(profileLookOf(profile)?.ring);
+      const r = parseRing(profile && profile.ring);
       if (!r) return { cls: '', style: '' };
       return { cls: ` has-ring${r.anim ? ' ring-anim' : ''}`, style: ` style="--ring-bg:${esc(r.css)}"` };
     }
     function applyRing(el, profile) {
       if (!el) return;
-      const r = parseRing(profileLookOf(profile)?.ring);
+      const r = parseRing(profile && profile.ring);
       el.classList.toggle('has-ring', !!r);
       el.classList.toggle('ring-anim', !!(r && r.anim));
       if (r) el.style.setProperty('--ring-bg', r.css); else el.style.removeProperty('--ring-bg');
@@ -8692,7 +8658,7 @@ void main() {
     }
     function displayNameOf(profileOrUsername) {
       const profile = typeof profileOrUsername === 'string' ? profileOf(profileOrUsername) : profileOrUsername;
-      return profileLookOf(profile)?.display_name || profile?.username || 'Unknown user';
+      return (profile && (profile.display_name || profile.username)) || 'Unknown user';
     }
 
     /* Name styles contain only fixed font/effect IDs and six-digit colors.
@@ -8712,102 +8678,9 @@ void main() {
         speed: Object.hasOwn(NAME_SPEEDS, value.speed) ? value.speed : 'normal',
       };
     }
-    const MAX_PROFILE_LOOKS = 3;
-    const PROFILE_LOOK_WINDOW_MS = 4 * 60 * 60 * 1000;
-    const activeProfileLooks = new Map();
-
-    const PROFILE_LOOK_MAX_BYTES = 16384;
-    const PROFILE_LOOK_ID = /^[a-z0-9-]{1,48}$/;
-
-    function safeLookImage(value) {
-      return typeof value === 'string' && value.length <= 2048 ? safeRingUrl(value) || '' : '';
-    }
-
-    function normalizeLookBanner(raw) {
-      if (typeof raw !== 'string' || raw.length > 4096) return '';
-      const crop = parseBannerMeta(raw);
-      if (!crop) return safeLookImage(raw);
-      const url = safeLookImage(crop.url);
-      if (!url) return '';
-      const within = (value, min, max, fallback) => typeof value === 'number' && Number.isFinite(value)
-        ? Math.min(max, Math.max(min, value)) : fallback;
-      return JSON.stringify({ v: 1, url, x: within(crop.x, 0, 1, 0.5), y: within(crop.y, 0, 1, 0.5),
-        zoom: within(crop.zoom, 1, 5, 1), w: within(crop.w, 0, 32768, 0), h: within(crop.h, 0, 32768, 0) });
-    }
-
-    function normalizeProfileLooks(raw) {
-      const ids = new Set();
-      const looks = (Array.isArray(raw?.looks) ? raw.looks.slice(0, MAX_PROFILE_LOOKS) : []).flatMap((look, index) => {
-        const name = typeof look?.display_name === 'string' ? look.display_name.trim().slice(0, 40) : '';
-        if (!name) return [];
-        const hasId = typeof look.id === 'string' && PROFILE_LOOK_ID.test(look.id);
-        let id = hasId ? look.id : 'legacy-' + index;
-        if (ids.has(id)) id = 'legacy-' + index + '-fallback';
-        while (ids.has(id)) id += '-x';
-        ids.add(id);
-        const pfp = safeLookImage(look.pfp);
-        const normalized = { id, display_name: name, pfp, pfp_thumbnail: pfp ? safeLookImage(look.pfp_thumbnail) : '',
-          name_style: normalizeNameStyle(look.name_style) };
-        // Older looks inherited these fields from the main profile.
-        if (Object.hasOwn(look, 'bio')) normalized.bio = typeof look.bio === 'string' ? look.bio.slice(0, 150) : '';
-        if (Object.hasOwn(look, 'tag')) normalized.tag = typeof look.tag === 'string' ? look.tag.slice(0, 20) : '';
-        if (Object.hasOwn(look, 'banner')) normalized.banner = normalizeLookBanner(look.banner);
-        if (Object.hasOwn(look, 'ring')) {
-          const ring = parseStoredRing(look.ring);
-          ring.url = safeLookImage(ring.url);
-          normalized.ring = serializeRing(ring);
-        }
-        if (Object.hasOwn(look, 'profile_extras')) normalized.profile_extras = normalizeProfileExtras(look.profile_extras);
-        return [normalized];
-      });
-      const revision = typeof raw?.revision === 'string' && PROFILE_LOOK_ID.test(raw.revision) ? raw.revision : '';
-      return { enabled: raw?.enabled === true && looks.length >= 2, looks, revision };
-    }
-
-    function profileLookHash(key) {
-      let hash = 2166136261;
-      for (let i = 0; i < key.length; i++) hash = Math.imul(hash ^ key.charCodeAt(i), 16777619);
-      hash = Math.imul(hash ^ (hash >>> 16), 0x85ebca6b);
-      return (hash ^ (hash >>> 13)) >>> 0;
-    }
-
-    function profileLookIndex(username, count, now) {
-      const interval = Math.floor(now / PROFILE_LOOK_WINDOW_MS);
-      const offset = (30 + profileLookHash(username + '/time/' + interval) % 60) * 60000;
-      const slot = now >= interval * PROFILE_LOOK_WINDOW_MS + offset ? interval : interval - 1;
-      if (count === 2) return (profileLookHash(username) + (slot & 1)) % 2;
-      // Choose even slots independently. Odd slots exclude both neighbors so
-      // the look changes at every boundary, even when the owner is offline.
-      const even = n => profileLookHash(username + '/even/' + n) % count;
-      if (!(slot & 1)) return even(slot);
-      const before = even(slot - 1), after = even(slot + 1);
-      const options = [0, 1, 2].filter(index => index !== before && index !== after);
-      return options[profileLookHash(username + '/odd/' + slot) % options.length];
-    }
-
-    function updateActiveProfileLook(profile, now = Date.now()) {
-      const previous = activeProfileLooks.get(profile.username);
-      const config = previous && previous.raw === profile.profile_looks ? previous.config : normalizeProfileLooks(profile.profile_looks);
-      if (!config.enabled) {
-        activeProfileLooks.delete(profile.username);
-        return !!previous;
-      }
-      const index = profileLookIndex(profile.username, config.looks.length, now);
-      if (previous?.config === config && previous.index === index) return false;
-      activeProfileLooks.set(profile.username, { raw: profile.profile_looks, config, index });
-      return true;
-    }
-
-    function profileLookOf(profile) {
-      const active = activeProfileLooks.get(profile?.username);
-      if (!active) return profile;
-      const { id, ...look } = active.config.looks[active.index];
-      return { ...profile, ...look };
-    }
-
     function displayNameHtml(profileOrUsername) {
       const profile = typeof profileOrUsername === 'string' ? profileOf(profileOrUsername) : profileOrUsername;
-      const style = normalizeNameStyle(profileLookOf(profile)?.name_style);
+      const style = normalizeNameStyle(profile?.name_style);
       return `<span class="display-name name-font-${style.font} name-effect-${style.effect}" data-name-user="${esc(profile?.username || '')}" style="--name-from:${style.from};--name-to:${style.to};--name-speed:${NAME_SPEEDS[style.speed]}">${esc(displayNameOf(profile))}</span>`;
     }
     // Same name and style, ignoring the clock's --name-mix/--name-pos.
@@ -8819,7 +8692,8 @@ void main() {
       const profile = profileOf(username);
       const template = document.createElement('template');
       template.innerHTML = displayNameHtml(profile);
-      qsa(`.display-name[data-name-user="${cssAttr(username)}"]`).forEach(el => {
+      qsa('.display-name[data-name-user]').forEach(el => {
+        if (el.dataset.nameUser !== username || el.closest('#name-style-preview')) return;
         // Keep the node when the style and label did not change.
         const next = template.content.firstElementChild;
         if (sameDisplayName(el, next)) return;
@@ -8998,8 +8872,10 @@ void main() {
       // Cached launchers and saved developer settings can still carry the retired project.
       try {
         const origin = new URL(targetUrl).origin;
-        if (RETIRED_SUPABASE_ORIGINS.has(origin) || origin === SUPABASE_URL) {
+        if (origin === 'https://ucgjwrjqmexenmrpbdkh.supabase.co' || origin === 'https://trsirhyucncmyyfyiuje.supabase.co') {
           targetUrl = SUPABASE_URL;
+          targetKey = SUPABASE_PUBLISHABLE_KEY;
+        } else if (origin === SUPABASE_URL && targetKey === 'sb_publishable_BODuji68eJDK34su6xVuwg_B_tXwFaL') {
           targetKey = SUPABASE_PUBLISHABLE_KEY;
         }
       } catch { /* Let the client report an invalid custom developer URL normally. */ }
@@ -9026,7 +8902,7 @@ void main() {
         }
       } catch (err) {
         console.error('[liminal] session restore failed', err);
-        showStartupFailure(err);
+        showStartupFailure();
         return;
       }
       LS.del('lc_user'); LS.del('lc_pass_hash');
@@ -9050,10 +8926,8 @@ void main() {
       showBlocked('!', 'This launcher is out of date', text);
       const link = $('blocked-launcher-download');
       try {
-        let url = new URL(String(appSettings.launcher_download_url || '').trim());
+        const url = new URL(String(appSettings.launcher_download_url || '').trim());
         if (url.protocol !== 'https:' || url.username || url.password) return;
-        // The restored settings snapshot may still reference the retired launcher.
-        if (RETIRED_SUPABASE_ORIGINS.has(url.origin)) url = new URL(CHAT_LAUNCHER_PATH, SUPABASE_URL);
         url.searchParams.set('download', 'corazon-chat-launcher.html');
         url.searchParams.set('refresh', String(Date.now()));
         link.href = url.href;
@@ -9066,7 +8940,7 @@ void main() {
       if (embeddedGatePromise) return embeddedGatePromise;
       embeddedGatePromise = runEmbeddedGate(fromTimeout).catch(error => {
         console.error('[liminal] launcher gate failed', error);
-        showStartupFailure(error);
+        showStartupFailure();
       }).finally(() => { embeddedGatePromise = null; });
       return embeddedGatePromise;
     }
@@ -9086,7 +8960,6 @@ void main() {
     }
 
     function onParentMessage(event) {
-      if (!isEmbedded || event.source !== window.parent) return;
       const data = event.data;
       if (!data || typeof data !== 'object') return;
       if (data.type === 'liminal:launcher:hello') {
@@ -9230,9 +9103,6 @@ void main() {
         body: JSON.stringify(payload),
       });
       const result = await response.json().catch(() => ({}));
-      if (response.status === 404 && (result.code === 'NOT_FOUND' || !result.error)) {
-        throw new Error('Account setup and management are not available on this server yet.');
-      }
       if (!response.ok) throw new Error(result.error || `Account request failed (${response.status})`);
       return result;
     }
@@ -9407,14 +9277,10 @@ void main() {
         () => registerCurrentDevice(profile), loadFavGifs, loadFavStickers, loadFollowing, loadStickerCatalog,
       ].map(job => async () => { if (me?.username === profile.username && !presenceStopped) await job(); }));
     }
-    function showStartupFailure(error) {
+    function showStartupFailure() {
       const startup = $('startup-screen');
       startup.hidden = false;
-      const notReady = runtimeSupabaseUrl === SUPABASE_URL
-        && ['42501', 'PGRST106', 'PGRST205'].includes(error?.code);
-      startup.innerHTML = notReady
-        ? '<div class="empty-state"><h3>This Chat server isn’t ready yet</h3><p>The new Corazon project hasn’t opened chat access. No connection was made to the previous project.</p><button class="secondary-button" type="button" data-retry-startup>Retry</button></div>'
-        : '<div class="empty-state"><h3>Chat is taking too long to load</h3><p>The server could not finish the request. Your session is still saved.</p><button class="secondary-button" type="button" data-retry-startup>Retry</button></div>';
+      startup.innerHTML = '<div class="empty-state"><h3>Chat is taking too long to load</h3><p>The server could not finish the request. Your session is still saved.</p><button class="secondary-button" type="button" data-retry-startup>Retry</button></div>';
       qs('[data-retry-startup]', startup).addEventListener('click', () => location.reload());
     }
     let appSettingsLoad = null, appSettingsLoadedAt = 0;
@@ -9500,8 +9366,6 @@ void main() {
 
     const PROFILE_BASE_COLUMNS = 'username,display_name,ring,pfp,tag,status,custom_status,staff_role,is_admin,is_owner,is_banned,timeout_until,kicked_at,is_test_account,created_at,user_id';
     const PROFILE_COLUMNS = PROFILE_BASE_COLUMNS + ',sub_role,pfp_thumbnail,name_style';
-    const PROFILE_LOOK_COLUMNS = PROFILE_COLUMNS + ',profile_looks';
-    let profileLooksAvailable = false;
     async function updateOwnProfile(patch) {
       let result = await sb.from('profiles').update(patch).eq('username', me.username).select(PROFILE_COLUMNS).single();
       if (result.error) {
@@ -9558,39 +9422,29 @@ void main() {
       if (isBirthdayToday(extras) && !qs('.bday-chip', $('hc-chips'))) $('hc-chips').insertAdjacentHTML('beforeend', '<span class="bday-chip" title="Birthday today">🎂</span>');
     }
 
-    const profileDetailLoaded = new Set(), profileDetailRequests = new Map();
-    function loadProfileDetail(username) {
-      if (!username || isQuoteBot(username) || profileDetailLoaded.has(username)) return Promise.resolve(true);
-      if (profileDetailRequests.has(username)) return profileDetailRequests.get(username);
-      const request = fetchProfileDetail(username).finally(() => profileDetailRequests.delete(username));
-      profileDetailRequests.set(username, request);
-      return request;
-    }
-    async function fetchProfileDetail(username) {
+    const profileDetailLoaded = new Set();
+    async function loadProfileDetail(username) {
+      if (!username || profileDetailLoaded.has(username)) return;
+      profileDetailLoaded.add(username);
       try {
+        if (isQuoteBot(username)) return;
         let { data, error } = await sb.from('profiles')
           .select(profileExtrasSupported === false ? PROFILE_DETAIL_COLUMNS : PROFILE_DETAIL_COLUMNS + ',profile_extras').eq('username', username).maybeSingle();
         if (missingSchema(error) && profileExtrasSupported !== false) {
           profileExtrasSupported = false;
           ({ data, error } = await sb.from('profiles').select(PROFILE_DETAIL_COLUMNS).eq('username', username).maybeSingle());
-        } else if (!error && profileExtrasSupported === null) profileExtrasSupported = true;
-        if (error || !data) return false;
+        } else if (!error) profileExtrasSupported = true;
+        if (error || !data) { profileDetailLoaded.delete(username); return; }
         const detail = { bio: data.bio || '', banner: data.banner || '' };
         if ('profile_extras' in data) detail.profile_extras = normalizeProfileExtras(data.profile_extras);
         const existing = profiles.get(username);
         if (existing) Object.assign(existing, detail);
         if (me && me.username === username) Object.assign(me, detail);
-        profileDetailLoaded.add(username);
-        return true;
-      } catch { return false; }
+      } catch { profileDetailLoaded.delete(username); }
     }
 
     async function loadProfiles() {
-      let { data, error } = await sb.from('profiles').select(PROFILE_LOOK_COLUMNS).order('username').retry(false);
-      profileLooksAvailable = !error && !!data;
-      if (missingSchema(error) || error?.code === '42501') {
-        ({ data, error } = await sb.from('profiles').select(PROFILE_COLUMNS).order('username').retry(false));
-      }
+      let { data, error } = await sb.from('profiles').select(PROFILE_COLUMNS).order('username').retry(false);
       if (missingSchema(error)) {
         ({ data, error } = await sb.from('profiles').select(PROFILE_BASE_COLUMNS).order('username'));
       }
@@ -9607,16 +9461,13 @@ void main() {
         }
       }
       profiles.clear();
-      activeProfileLooks.clear();
       (data || []).forEach(p => {
         if (isHiddenBot(p.username)) return;
         if (!p.staff_role) {
           p.staff_role = p.is_owner ? 'owner' : (p.is_admin ? 'admin' : 'member');
         }
         profiles.set(p.username, p);
-        if (p.profile_looks) updateActiveProfileLook(p);
       });
-      if (me && profileLooksAvailable && profiles.has(me.username)) me.profile_looks = profiles.get(me.username).profile_looks;
       if (me) profiles.set(me.username, { ...profiles.get(me.username), ...me });
     }
 
@@ -10991,7 +10842,7 @@ void main() {
       }
       const grouped = shouldGroup(msg, prev);
       const callInvite = isPrivateCallMessage(msg);
-      const author = profileLookOf(profileOf(msg.sender));
+      const author = profileOf(msg.sender);
       const mine = me && msg.sender === me.username;
       const node = document.createElement('article');
       node.className = `msg ${callInvite ? 'call-message' : ''} ${grouped ? 'grouped' : ''} ${(!mine && !msg.deleted && mentionsMe(msg.content)) ? 'mentioned-me' : ''} ${(msg.pinned && !msg.deleted) ? 'pinned-msg' : ''} ${msg.pending ? 'pending' : ''} ${msg.failed ? 'failed' : ''}`;
@@ -15032,7 +14883,6 @@ void main() {
         const sender = document.createElement('span');
         sender.className = 'vc-chat-sender';
         sender.textContent = message.sender === me.username ? 'You' : displayNameOf(message.sender);
-        if (message.sender !== me.username) sender.dataset.voiceSender = message.sender;
         const body = document.createElement('span');
         body.textContent = message.content || '';
         item.append(sender, body);
@@ -15335,7 +15185,7 @@ void main() {
       eventsChannel = sb.channel('liminal-presence')
         .on('broadcast', { event: 'typing' }, ({ payload }) => onTypingBroadcast(payload))
         .on('broadcast', { event: 'moderation' }, ({ payload }) => onModerationBroadcast(payload))
-        .on('broadcast', { event: 'profile_updated' }, ({ payload }) => scheduleProfileRefresh(payload?.username, payload?.looks === true))
+        .on('broadcast', { event: 'profile_updated' }, ({ payload }) => scheduleProfileRefresh(payload && payload.username))
         .on('broadcast', { event: 'channel_purged' }, ({ payload }) => onChannelPurged(payload))
         .on('broadcast', { event: 'app_update' }, ({ payload }) => onAppUpdateBroadcast(payload))
         .subscribe((status) => {
@@ -15606,7 +15456,7 @@ void main() {
     }
     async function refreshListsQuiet() {
       try {
-        await Promise.all([loadDms(), loadGroupInvites(), loadDmBlocks(), hydrateChannelUnreads(), reconcileProfileLooks()]);
+        await Promise.all([loadDms(), loadGroupInvites(), loadDmBlocks(), hydrateChannelUnreads()]);
         renderDmList();
         renderChannels();
         updateTabBadge();
@@ -15702,7 +15552,6 @@ void main() {
       }
     }
     function onPageShowPresence() {
-      refreshProfileLookClock();
       if (presenceStopped || navigator.onLine === false) return;
       presenceLeft = false;
       ensureLivePresence();
@@ -15833,23 +15682,19 @@ void main() {
       const p = payload.new;
       if (!p || !p.username || isHiddenBot(p.username)) return;
       const existing = profiles.get(p.username) || {};
-      const changed = Object.keys(p).filter(key => {
-        if (p[key] === undefined) return false;
-        if (key === 'name_style') return JSON.stringify(normalizeNameStyle(existing[key])) !== JSON.stringify(normalizeNameStyle(p[key]));
-        if (key === 'profile_looks') return JSON.stringify(normalizeProfileLooks(existing[key])) !== JSON.stringify(normalizeProfileLooks(p[key]));
-        return existing[key] !== p[key];
-      });
+      const changed = Object.keys(p).filter(key => p[key] !== undefined && (key === 'name_style'
+        ? JSON.stringify(normalizeNameStyle(existing[key])) !== JSON.stringify(normalizeNameStyle(p[key]))
+        : existing[key] !== p[key]));
+      const uiChanged = changed.some(key => key !== 'last_seen');
       const prevRole = staffRoleOf(existing);
       const merged = { ...existing };
       Object.keys(p).forEach((key) => {
-        if (p[key] !== undefined && (key !== 'profile_looks' || !(key in merged) || changed.includes(key))) merged[key] = p[key];
+        if (p[key] !== undefined) merged[key] = p[key];
       });
       if (!merged.staff_role) {
         merged.staff_role = merged.is_owner ? 'owner' : (merged.is_admin ? 'admin' : 'member');
       }
       profiles.set(p.username, merged);
-      const lookChanged = (merged.profile_looks || activeProfileLooks.has(p.username)) && updateActiveProfileLook(merged);
-      const uiChanged = lookChanged || changed.some(key => key !== 'last_seen');
       if (me && p.username === me.username) {
         const nextRole = staffRoleOf({ ...me, ...merged });
         me = { ...me, ...merged };
@@ -15870,17 +15715,16 @@ void main() {
         updateVoiceUi();
         refreshPresenceUi();
       } else if (!uiChanged) return;
-      refreshVoiceProfileIdentity(merged);
+      voice.peers.forEach(peer => {
+        if (peer.account?.username !== p.username) return;
+        peer.account = { ...peer.account, displayName: displayNameOf(merged), pfp: avatarUrl(merged) };
+        updatePeerTileIdentity(peer);
+      });
       scheduleRenderMembers();
       scheduleRenderDmList();
       const TIMELINE_IDENTITY = new Set(['display_name', 'name_style', 'pfp', 'pfp_thumbnail', 'ring', 'tag', 'staff_role', 'is_admin', 'is_owner', 'sub_role']);
       const timelineDirty = changed.some(k => TIMELINE_IDENTITY.has(k));
-      if (timelineDirty && !lookChanged) refreshTimelineForAuthor(p.username);
-      if (lookChanged) {
-        refreshMountedProfileLook(p.username);
-        renderTyping();
-        scheduleWorkspaceRefresh();
-      }
+      if (timelineDirty) refreshTimelineForAuthor(p.username);
       if (existing.sub_role !== merged.sub_role) {
         refreshSubroleMemberControls(p.username);
         if ($('subrole-dialog')?.open) renderSubroleDialog();
@@ -15891,69 +15735,13 @@ void main() {
       }
     }
 
-    function refreshVoiceProfileIdentity(profile) {
-      voice.peers.forEach(peer => {
-        if (peer.account?.username !== profile.username) return;
-        peer.account = { ...peer.account, displayName: displayNameOf(profile), pfp: avatarUrl(profile) };
-        updatePeerTileIdentity(peer);
-      });
-    }
-
-    function patchProfileAvatar(avatar, profile, full = false) {
-      const initials = initialsOf(profileLookOf(profile)?.display_name || profile.username);
-      const current = qs('img', avatar)?.dataset.avatarSrc || '';
-      if (avatar.firstChild?.nodeValue === initials && current === avatarUrl(profile, full)) return;
-      const dot = qs('.presence-dot', avatar);
-      avatar.innerHTML = avatarImageHtml(profile, full);
-      if (dot) avatar.append(dot);
-    }
-
-    function refreshMountedProfileLook(username) {
-      const profile = profileOf(username);
-      const selector = cssAttr(username);
-      refreshTimelineForAuthor(username);
-      qsa(`.avatar[data-profile-avatar="${selector}"]`).forEach(avatar => {
-        patchProfileAvatar(avatar, profile, avatar.classList.contains('avatar-lg'));
-        applyRing(avatar, profile);
-      });
-      if (hoverCardUser === username && !$('hover-card').hidden) {
-        patchProfileAvatar($('hc-avatar'), profile, true);
-        applyRing($('hc-avatar'), profile);
-        renderHoverProfileDetails(profile);
-      }
-      qsa(`[data-voice-sender="${selector}"]`).forEach(name => { name.textContent = displayNameOf(profile); });
-    }
-
-    function refreshProfileLookClock() {
-      if (!me || document.hidden || !activeProfileLooks.size) return;
-      const now = Date.now();
-      let changed = false;
-      for (const username of activeProfileLooks.keys()) {
-        const profile = profiles.get(username);
-        if (!profile || !updateActiveProfileLook(profile, now)) continue;
-        changed = true;
-        refreshMountedProfileLook(username);
-        refreshVoiceProfileIdentity(profile);
-        if (username === me.username) {
-          renderSelf();
-          updateVoiceUi();
-        }
-      }
-      if (changed) {
-        scheduleRenderMembers();
-        scheduleRenderDmList();
-        scheduleWorkspaceRefresh();
-        renderTyping();
-      }
-    }
-
     function refreshTimelineForAuthor(username) {
       refreshStyledNames(username);
       const list = $('message-list');
       if (!list) return;
-      const profile = profileLookOf(profileOf(username));
-      const selector = cssAttr(username);
-      qsa(`.msg[data-sender="${selector}"]`, list).forEach(node => {
+      const profile = profileOf(username);
+      qsa('.msg[data-sender]', list).forEach(node => {
+        if (node.dataset.sender !== username) return;
         const author = qs('.msg-author', node);
         const head = qs('.msg-head', node);
         if (head && author) {
@@ -15964,13 +15752,17 @@ void main() {
         const avatar = qs('.msg-avatar .avatar', node);
         if (avatar) {
           applyRing(avatar, profile);
-          patchProfileAvatar(avatar, profile);
+          const image = qs('img', avatar);
+          if (profile.pfp) {
+            if (image) { if (image.dataset.avatarSrc !== avatarUrl(profile)) image.dataset.avatarSrc = avatarUrl(profile); }
+            else avatar.innerHTML = avatarImageHtml(profile);
+          } else avatar.textContent = initialsOf(displayNameOf(profile));
         }
       });
     }
 
-    // The Realtime publication omits profile_looks, so look saves always need
-    // a read. For other saves, skip it when a row change already arrived.
+    // profile_updated is a fallback for a missed row change. Every client hears it,
+    // so only fetch when Realtime did not deliver that profile around the same time.
     const PROFILE_REFRESH_GRACE_MS = 2000;
     const profileRealtimeAt = new Map(), profileRefreshTimers = new Map();
     function onProfileRealtime(payload) {
@@ -15978,41 +15770,23 @@ void main() {
       if (username) profileRealtimeAt.set(username, Date.now());
       handleProfileChange(payload);
     }
-    function scheduleProfileRefresh(username, looks = false) {
-      if (!username) return;
-      const pending = profileRefreshTimers.get(username);
-      if (pending) { pending.looks ||= looks; return; }
+    function scheduleProfileRefresh(username) {
+      if (!username || profileRefreshTimers.has(username)) return;
       const heardAt = Date.now();
-      const refresh = { looks };
-      profileRefreshTimers.set(username, refresh);
-      setTimeout(() => {
+      profileRefreshTimers.set(username, setTimeout(() => {
         profileRefreshTimers.delete(username);
-        if (!refresh.looks && (profileRealtimeAt.get(username) || 0) >= heardAt - 3000) return;
+        if ((profileRealtimeAt.get(username) || 0) >= heardAt - 3000) return;
         void refreshProfile(username);
-      }, PROFILE_REFRESH_GRACE_MS);
+      }, PROFILE_REFRESH_GRACE_MS));
     }
 
     async function refreshProfile(username) {
       if (!username) return;
-      const previousLooks = profiles.get(username)?.profile_looks;
-      let { data, error } = await sb.from('profiles').select(profileLooksAvailable ? PROFILE_LOOK_COLUMNS : PROFILE_COLUMNS).eq('username', username).maybeSingle();
-      if (error && profileLooksAvailable) ({ data, error } = await sb.from('profiles').select(PROFILE_COLUMNS).eq('username', username).maybeSingle());
+      let { data, error } = await sb.from('profiles').select(PROFILE_COLUMNS).eq('username', username).maybeSingle();
       if (error) ({ data } = await sb.from('profiles').select(PROFILE_BASE_COLUMNS).eq('username', username).maybeSingle());
       if (data) {
-        if (profiles.get(username)?.profile_looks !== previousLooks) delete data.profile_looks;
         if (!me || username !== me.username) profileDetailLoaded.delete(username);
         handleProfileChange({ new: data });
-      }
-    }
-
-    async function reconcileProfileLooks() {
-      if (!profileLooksAvailable) return;
-      const before = new Map(Array.from(profiles, ([username, profile]) => [username, profile.profile_looks]));
-      const { data, error } = await sb.from('profiles').select('username,profile_looks').order('username').retry(false);
-      if (error || !data) return;
-      for (const row of data) {
-        if (!before.has(row.username) || before.get(row.username) !== profiles.get(row.username)?.profile_looks) continue;
-        if (JSON.stringify(before.get(row.username)) !== JSON.stringify(row.profile_looks)) handleProfileChange({ new: row });
       }
     }
 
@@ -16146,8 +15920,8 @@ void main() {
     function sendModeration(action, target) {
       try { eventsChannel.send({ type: 'broadcast', event: 'moderation', payload: { action, target, by: me.username } }); } catch {}
     }
-    function broadcastProfileUpdated(looks = false) {
-      try { eventsChannel.send({ type: 'broadcast', event: 'profile_updated', payload: { username: me.username, looks } }); } catch {}
+    function broadcastProfileUpdated() {
+      try { eventsChannel.send({ type: 'broadcast', event: 'profile_updated', payload: { username: me.username } }); } catch {}
     }
 
     /* ============================= 19. TYPING ============================= */
@@ -16219,7 +15993,6 @@ void main() {
         setInterval(() => refreshConversations({ periodic: true }), 30000),
         setInterval(() => { tickCooldown(); tickTimeout(); }, 1000),
         setInterval(() => {
-          refreshProfileLookClock();
           if (document.visibilityState === 'visible' && memberPresenceSignature() !== memberListSignature) scheduleRenderMembers();
           patchPresenceDots();
           if (me && $('self-dot')?.dataset.status !== presenceStatusOf(me.username)) renderSelf();
@@ -16672,7 +16445,7 @@ void main() {
       if (m) {
         const prefix = m[1].toLowerCase();
         const matchUser = (p) => p.username.toLowerCase().startsWith(prefix)
-          || displayNameOf(p).toLowerCase().startsWith(prefix);
+          || String(p.display_name || '').toLowerCase().startsWith(prefix);
         const online = [], offline = [];
         profiles.forEach(p => {
           if (p.username === me.username || isHiddenBot(p.username)) return;
@@ -16896,11 +16669,6 @@ void main() {
       const timer = setTimeout(abort, 8000);
       try {
         const response = await fetch(url, { ...options, signal: controller.signal });
-        if (response.status === 404) {
-          const error = new Error('GIF search is not available on this server yet.');
-          error.code = 'GIF_SERVICE_UNAVAILABLE';
-          throw error;
-        }
         if (!response.ok) throw new Error(`GIF service returned ${response.status}`);
         return await response.json();
       } finally {
@@ -16969,7 +16737,7 @@ void main() {
           return { items, hasNext, nextCursor: klipyNextCursor(json) };
         } catch (error) {
           lastError = error;
-          if (signal?.aborted || error.code === 'GIF_SERVICE_UNAVAILABLE' || attempt === 1) break;
+          if (signal?.aborted || attempt === 1) break;
           await new Promise((resolve) => setTimeout(resolve, 350));
         }
       }
@@ -17001,13 +16769,11 @@ void main() {
       renderGifLoadState();
       let result = { items: [], hasNext: false, nextCursor: '' };
       let failed = false;
-      let unavailable = false;
       try { result = await fetchKlipy(query, controller.signal, requestedPage, requestedCursor); }
-      catch (error) {
+      catch {
         if (controller.signal.aborted) return;
         failed = true;
-        unavailable = error?.code === 'GIF_SERVICE_UNAVAILABLE';
-        gifLoadFailed = !unavailable;
+        gifLoadFailed = true;
       } finally {
         if (gifLoadController === controller) gifLoadController = null;
         gifLoading = false;
@@ -17016,10 +16782,8 @@ void main() {
       const seen = new Set(gifBrowseItems.map(item => item.url));
       const unique = (result.items || []).filter(item => item?.url && !seen.has(item.url) && seen.add(item.url));
       if (!append && !unique.length) {
-        const note = unavailable ? 'GIF search is not available on this server yet.'
-          : failed ? 'Could not load GIFs. Scroll or search to retry.' : 'No GIFs found.';
-        $('gif-grid').innerHTML = `<div class="picker-note" style="grid-column:1/-1;">${note}</div>`;
-        gifHasNext = failed && !unavailable;
+        $('gif-grid').innerHTML = `<div class="picker-note" style="grid-column:1/-1;">${failed ? 'Could not load GIFs. Scroll or search to retry.' : 'No GIFs found.'}</div>`;
+        gifHasNext = failed;
         renderGifLoadState();
         return;
       }
@@ -17033,7 +16797,7 @@ void main() {
       gifPaginationStalled = !failed && result.items.length > 0 && !unique.length && !cursorAdvanced;
       // A non-empty page is not the end. Some KLIPY wrappers report has_next=false
       // too early, so only an actually empty response marks the real end.
-      gifHasNext = !unavailable && (failed || result.items.length > 0);
+      gifHasNext = failed || result.items.length > 0;
       renderGifLoadState();
       if (!failed && !gifPaginationStalled) maybeAutoLoadMoreGifs();
     }
@@ -17809,16 +17573,6 @@ void main() {
     }
 
     /* ============================= 27. HOVER CARD ============================= */
-    function renderHoverProfileDetails(profile) {
-      const p = profileLookOf(profile);
-      applyBannerStyle($('hc-banner'), p.banner);
-      $('hc-chips').innerHTML = roleBadgeHtml(p) + subRoleBadgeHtml(p)
-        + (p.tag ? `<span class="msg-tag">${esc(p.tag)}</span>` : '');
-      $('hc-bio-wrap').hidden = !p.bio;
-      $('hc-bio').textContent = p.bio || '';
-      renderHoverExtras(p);
-    }
-
     function showHoverCard(username, anchor) {
       const p = profileOf(username);
       const self = me && username === me.username;
@@ -17827,24 +17581,35 @@ void main() {
       const status = presenceStatusOf(username);
       const card = $('hover-card');
 
+      applyBannerStyle($('hc-banner'), p.banner);
       $('hc-avatar').innerHTML = avatarImageHtml(p, true)
         + `<span class="presence-dot" id="hc-dot" data-status="${esc(status)}"></span>`;
       applyRing($('hc-avatar'), p);
       $('hc-name').innerHTML = displayNameHtml(p);
       $('hc-name').style.color = '';
+      $('hc-chips').innerHTML = roleBadgeHtml(p)
+        + subRoleBadgeHtml(p)
+        + (p.tag ? `<span class="msg-tag">${esc(p.tag)}</span>` : '');
+      $('hc-handle').textContent = `@${username}`;
       const role = staffRoleOf(p);
       $('hc-role').hidden = role === 'member';
       $('hc-role').textContent = STAFF_ROLE_META[role]?.label || '';
       const customStatus = presenceCustomStatusOf(username);
       $('hc-status-wrap').hidden = !customStatus;
       $('hc-status').textContent = customStatus || '';
+      $('hc-bio-wrap').hidden = !p.bio;
+      $('hc-bio').textContent = p.bio || '';
       $('hc-joined').textContent = p.created_at ? fullDateFmt.format(new Date(p.created_at)) : '—';
-      renderHoverProfileDetails(p);
+      renderHoverExtras(p);
 
       if (!profileDetailLoaded.has(username)) {
         loadProfileDetail(username).then(() => {
           if (hoverCardUser !== username) return;
-          renderHoverProfileDetails(profileOf(username));
+          const fresh = profileOf(username);
+          applyBannerStyle($('hc-banner'), fresh.banner);
+          $('hc-bio-wrap').hidden = !fresh.bio;
+          $('hc-bio').textContent = fresh.bio || '';
+          renderHoverExtras(fresh);
           if (!card.hidden) { positionPopover(card, hoverCardAnchor); positionProfileMenu(); }
         });
       }
@@ -19053,11 +18818,24 @@ void main() {
     let cropState = null;
     let profileSaveTimer = null;
     let profileSaveChain = Promise.resolve();
-    let profileSaveRevision = 0, profileSaveDirty = false;
-    let profileLookSelection = '', profileEditorBusy = false, profileFormReady = false, profileEditorEpoch = 0;
-    let profileLookFormBaseline = null;
+    let profileSaveRevision = 0;
     function openSettings(tab) {
-      const alreadyOpen = $('settings-dialog').open;
+      pendingPfp = me.pfp || '';
+      pendingPfpThumbnail = me.pfp_thumbnail || '';
+      pendingBanner = me.banner || '';
+      pendingRing = parseStoredRing(me.ring);
+      pendingNameStyle = normalizeNameStyle(me.name_style);
+      $('set-display-name').value = displayNameOf(me);
+      $('set-username-handle').textContent = `@${me.username}`;
+      $('set-bio').value = me.bio || '';
+      $('bio-count').textContent = (me.bio || '').length;
+      $('set-tag').value = me.tag || '';
+      populateProfileExtras();
+      if (!profileDetailLoaded.has(me.username)) loadProfileDetail(me.username).then(() => { if ($('settings-dialog').open) populateProfileExtras(); });
+      refreshPfpPreview();
+      refreshBannerPreview();
+      renderRingControls();
+      renderNameStyleControls();
       refreshProfileMediaUI();
       renderSettingsStatusOptions();
       $('settings-custom-status').value = me.custom_status || '';
@@ -19078,9 +18856,9 @@ void main() {
       syncDesktopNotifyRow();
       $('settings-admin-tab').hidden = !isStaff();
       $('settings-owner-tab').hidden = !isOwner();
+      $('profile-save-status').textContent = 'Changes save automatically.';
       setSettingsTab(tab || 'profile');
       $('settings-dialog').showModal();
-      if (!alreadyOpen) void changeProfileLook('');
       qs('#settings-dialog .dialog-body').scrollTop = 0;
       requestAnimationFrame(() => revealSettingsTab(qs('#settings-tabs [aria-selected="true"]')));
     }
@@ -19125,7 +18903,7 @@ void main() {
 
     /* ===== Display name editor ===== */
     function refreshNameStylePreview() {
-      $('name-style-preview').innerHTML = displayNameHtml({
+      $('name-style-preview').innerHTML = displayNameHtml({ ...me,
         display_name: $('set-display-name').value.trim() || me.username, name_style: pendingNameStyle });
     }
     function renderNameStyleControls() {
@@ -19145,180 +18923,6 @@ void main() {
         from: $('set-name-from').value, to: $('set-name-to').value, speed: $('set-name-speed').value });
       renderNameStyleControls();
       scheduleProfileSave();
-    }
-
-    function renderProfileLookControls() {
-      const { enabled, looks } = normalizeProfileLooks(me.profile_looks);
-      const selector = $('profile-look-select');
-      const status = $('profile-look-toggle-help');
-      $('profile-looks').hidden = !profileLooksAvailable;
-      $('profile-editor-fields').disabled = profileEditorBusy || !profileFormReady;
-      $('profile-appearance-fields').disabled = $('profile-editor-fields').disabled;
-      selector.innerHTML = '<option value="">Main profile</option>' + looks.map((look, index) =>
-        `<option value="${esc(look.id)}">Look ${index + 1} · ${esc(look.display_name)}</option>`).join('');
-      selector.value = profileLookSelection;
-      selector.disabled = profileEditorBusy;
-      $('profile-look-add').disabled = profileEditorBusy || !profileFormReady || looks.length >= MAX_PROFILE_LOOKS;
-      $('profile-look-remove').hidden = !profileLookSelection;
-      $('profile-look-remove').disabled = profileEditorBusy;
-      $('profile-look-toggle').disabled = profileEditorBusy || looks.length < 2;
-      $('profile-look-toggle').setAttribute('aria-checked', String(enabled));
-      status.textContent = looks.length < 2 ? 'Add at least two looks to rotate them every 3–5 hours.'
-        : enabled ? 'Your saved looks rotate every 3–5 hours.' : 'Your main profile is visible while rotation is off.';
-    }
-
-    function populateProfileForm(profile) {
-      profileEditorEpoch++;
-      profileFormReady = true;
-      pendingPfp = profile.pfp || '';
-      pendingPfpThumbnail = profile.pfp_thumbnail || '';
-      pendingBanner = profile.banner || '';
-      pendingRing = parseStoredRing(profile.ring);
-      pendingNameStyle = normalizeNameStyle(profile.name_style);
-      $('set-display-name').value = profile.display_name || me.username;
-      $('set-username-handle').textContent = `@${me.username}`;
-      $('set-bio').value = profile.bio || '';
-      $('bio-count').textContent = $('set-bio').value.length;
-      $('set-tag').value = profile.tag || '';
-      populateProfileExtras(profile);
-      refreshPfpPreview();
-      refreshBannerPreview();
-      renderRingControls();
-      renderNameStyleControls();
-      profileLookFormBaseline = profileLookSelection ? readProfileForm() : null;
-    }
-
-    async function loadEditableProfile(id) {
-      const look = id ? normalizeProfileLooks(me.profile_looks).looks.find(item => item.id === id) : null;
-      if (id && !look) throw new Error('This look was removed.');
-      if ((!look || !Object.hasOwn(look, 'bio')) && !await loadProfileDetail(me.username)) {
-        throw new Error('Could not load your profile. Reopen settings to try again.');
-      }
-      profileLookSelection = id;
-      populateProfileForm(look ? { ...me, ...look } : me);
-    }
-
-    function enqueueProfileSave(action) {
-      const queued = profileSaveChain.catch(() => false).then(action);
-      profileSaveChain = queued;
-      return queued;
-    }
-
-    async function flushProfileSave() {
-      if (profileSaveTimer !== null) return saveProfile();
-      await profileSaveChain.catch(() => false);
-      return !profileSaveDirty || saveProfile();
-    }
-
-    async function withProfileEditor(action) {
-      if (profileEditorBusy) return;
-      profileEditorBusy = true;
-      renderProfileLookControls();
-      try {
-        await action();
-      } catch (error) {
-        $('profile-save-status').textContent = error?.message || 'Could not update your looks.';
-      } finally {
-        profileEditorBusy = false;
-        renderProfileLookControls();
-      }
-    }
-
-    function changeProfileLook(id) {
-      return withProfileEditor(async () => {
-        const selectionExists = !profileLookSelection || normalizeProfileLooks(me.profile_looks).looks.some(look => look.id === profileLookSelection);
-        if (selectionExists) {
-          if (!await flushProfileSave()) return;
-        } else {
-          clearTimeout(profileSaveTimer);
-          profileSaveTimer = null;
-          profileSaveDirty = false;
-          await profileSaveChain.catch(() => false);
-        }
-        $('profile-save-status').textContent = 'Loading profile…';
-        await loadEditableProfile(id);
-        $('profile-save-status').textContent = 'Changes save automatically.';
-      });
-    }
-
-    async function storeLookImage(value) {
-      const inline = /^data:image\/(jpeg|png|webp|gif);base64,([a-z0-9+/=]+)$/i.exec(value);
-      if (!inline) return value;
-      const format = inline[1].toLowerCase();
-      const bytes = Uint8Array.from(atob(inline[2]), char => char.charCodeAt(0));
-      return uploadMedia('liminal-pfp', new Blob([bytes], { type: `image/${format}` }), format === 'jpeg' ? 'jpg' : format);
-    }
-
-    async function fullProfileLook(id, patch) {
-      const crop = parseBannerMeta(patch.banner);
-      const [pfp, pfpThumbnail, banner] = await Promise.all([
-        storeLookImage(patch.pfp), storeLookImage(patch.pfp_thumbnail), storeLookImage(crop?.url || patch.banner),
-      ]);
-      const media = { pfp, pfp_thumbnail: pfpThumbnail, banner: crop ? JSON.stringify({ ...crop, url: banner }) : banner };
-      const [look] = normalizeProfileLooks({ looks: [{ ...patch, ...media, id, profile_extras: patch.profile_extras || {} }] }).looks;
-      if (!look || (pfp && !look.pfp) || (banner && !look.banner)) throw new Error('Upload your avatar or banner again before saving this look.');
-      return look;
-    }
-
-    async function writeProfileLooks(change) {
-      const username = me.username;
-      const config = normalizeProfileLooks(me.profile_looks);
-      const previous = config.revision;
-      change(config);
-      if (config.looks.length < 2) config.enabled = false;
-      config.revision = crypto.randomUUID();
-      const next = config.looks.length ? config : null;
-      if (next && new TextEncoder().encode(JSON.stringify(next)).length > PROFILE_LOOK_MAX_BYTES) {
-        throw new Error('These looks are too large. Try shorter image URLs or profile links.');
-      }
-      let query = sb.from('profiles').update({ profile_looks: next }).eq('username', username);
-      query = previous ? query.eq('profile_looks->>revision', previous) : query.is('profile_looks->>revision', null);
-      const { data, error } = await query.select('username,profile_looks').maybeSingle();
-      if (error?.code === '23514') throw new Error('These looks are too large. Try shorter image URLs or profile links.');
-      if (error) throw new Error('Could not save your looks. Try again.');
-      if (!data) {
-        await refreshProfile(username);
-        const changed = normalizeProfileLooks(me.profile_looks).revision !== previous;
-        throw new Error(changed ? 'Your looks changed in another tab. Try again.' : 'Could not save your looks. Try again.');
-      }
-      handleProfileChange({ new: data });
-      broadcastProfileUpdated(true);
-    }
-
-    function wireProfileLooksEditor() {
-      $('profile-look-select').addEventListener('change', event => changeProfileLook(event.currentTarget.value));
-      $('profile-look-add').addEventListener('click', () => withProfileEditor(async () => {
-        if (!await flushProfileSave()) return;
-        $('profile-save-status').textContent = 'Saving new look…';
-        const id = crypto.randomUUID();
-        const look = await fullProfileLook(id, readProfileForm());
-        await enqueueProfileSave(() => writeProfileLooks(config => {
-          if (config.looks.length >= MAX_PROFILE_LOOKS) throw new Error('You can save up to three looks.');
-          config.looks.push(look);
-        }));
-        await loadEditableProfile(id);
-        $('profile-save-status').textContent = 'Look saved.';
-      }));
-      $('profile-look-remove').addEventListener('click', () => {
-        if (!profileLookSelection) return;
-        const id = profileLookSelection;
-        confirmAction({ title: 'Delete this look?', text: 'This removes the saved look from rotation.', danger: true, confirmLabel: 'Delete look',
-          onConfirm: () => withProfileEditor(async () => {
-            clearTimeout(profileSaveTimer);
-            profileSaveTimer = null;
-            await enqueueProfileSave(() => writeProfileLooks(config => {
-              config.looks = config.looks.filter(look => look.id !== id);
-            }));
-            profileSaveDirty = false;
-            await loadEditableProfile('');
-            $('profile-save-status').textContent = 'Look deleted.';
-          }) });
-      });
-      $('profile-look-toggle').addEventListener('click', () => withProfileEditor(async () => {
-        if (!await flushProfileSave()) return;
-        await enqueueProfileSave(() => writeProfileLooks(config => { config.enabled = !config.enabled; }));
-        $('profile-save-status').textContent = 'Rotation setting saved.';
-      }));
     }
 
     /* ===== Avatar ring editor ===== */
@@ -19367,11 +18971,9 @@ void main() {
     function commitRing() { renderRingControls(); refreshPfpPreview(); scheduleProfileSave(); }
     async function uploadRingImage(file) {
       if (!file || !file.type.startsWith('image/')) return;
-      const epoch = profileEditorEpoch;
       try {
         const { blob, dataUrl } = await compressImage(file, { maxDim: 256, quality: 0.85 });
         const url = await uploadMedia('liminal-pfp', blob, 'jpg', dataUrl);
-        if (epoch !== profileEditorEpoch || profileEditorBusy) return;
         if (!safeRingUrl(url)) { toast({ type: 'error', text: 'Ring image upload failed.' }); return; }
         pendingRing.type = 'image';
         pendingRing.url = url;
@@ -19381,14 +18983,14 @@ void main() {
     }
     async function uploadAvatar(blob, ext, fallback) {
       const original = await uploadMedia('liminal-pfp', blob, ext, fallback);
-      let thumbnail = '';
+      pendingPfpThumbnail = '';
       try {
         const thumb = await compressImage(blob, { width: 200, height: 200, type: 'image/webp', quality: 0.78 });
         if (thumb.blob?.type === 'image/webp') {
-          thumbnail = await uploadMedia('liminal-pfp', thumb.blob, 'webp');
+          pendingPfpThumbnail = await uploadMedia('liminal-pfp', thumb.blob, 'webp');
         }
       } catch { /* The original remains usable if thumbnail encoding is unavailable. */ }
-      return { url: original, thumbnail };
+      return original;
     }
     function cropSurface() {
       if (!cropState) return null;
@@ -19444,7 +19046,6 @@ void main() {
       drawCropPreview();
     }
     async function openAnimatedGifCrop({ file, url, kind = 'banner' }) {
-      const epoch = profileEditorEpoch;
       let objectUrl = '';
       let src = url || '';
       if (file) {
@@ -19454,10 +19055,6 @@ void main() {
       if (!src) return;
       try {
         const img = await loadImageFromSrc(src);
-        if (epoch !== profileEditorEpoch || profileEditorBusy || !$('settings-dialog').open) {
-          if (objectUrl) URL.revokeObjectURL(objectUrl);
-          return;
-        }
         const isPfp = kind === 'pfp';
         if (cropState && cropState.objectUrl) URL.revokeObjectURL(cropState.objectUrl);
         cropState = {
@@ -19466,7 +19063,6 @@ void main() {
           objectUrl,
           kind,
           img,
-          epoch,
           animated: true,
           width: isPfp ? 400 : 640,
           height: isPfp ? 400 : 107,
@@ -19494,13 +19090,11 @@ void main() {
         await openAnimatedGifCrop({ file, kind });
         return;
       }
-      const epoch = profileEditorEpoch;
       try {
         const img = await loadImageFile(file);
-        if (epoch !== profileEditorEpoch || profileEditorBusy || !$('settings-dialog').open) return;
         const isPfp = kind === 'pfp';
         if (cropState && cropState.objectUrl) URL.revokeObjectURL(cropState.objectUrl);
-        cropState = { file, kind, img, epoch, animated: false, width: isPfp ? 400 : 640, height: isPfp ? 400 : 107, x: 0.5, y: 0.5 };
+        cropState = { file, kind, img, animated: false, width: isPfp ? 400 : 640, height: isPfp ? 400 : 107, x: 0.5, y: 0.5 };
         $('crop-gif-img').removeAttribute('src');
         $('crop-gif-stage').hidden = true;
         $('crop-preview').hidden = false;
@@ -19541,14 +19135,13 @@ void main() {
         try {
           const cropped = await cropAnimatedGifBlob(blob, crop, outWidth, outHeight);
           if (cropState !== state) return;
-          const image = isPfp ? await uploadAvatar(cropped, 'gif') : { url: await uploadMedia('liminal-pfp', cropped, 'gif') };
-          if (cropState !== state || state.epoch !== profileEditorEpoch) return;
+          const url = isPfp ? await uploadAvatar(cropped, 'gif') : await uploadMedia('liminal-pfp', cropped, 'gif');
+          if (cropState !== state) return;
           if (isPfp) {
-            pendingPfp = image.url;
-            pendingPfpThumbnail = image.thumbnail;
+            pendingPfp = url;
             refreshPfpPreview();
           } else {
-            pendingBanner = image.url;
+            pendingBanner = url;
             refreshBannerPreview();
           }
           const saved = await saveProfile();
@@ -19569,7 +19162,7 @@ void main() {
       let url = state.url;
       if (!url && state.file) {
         url = await uploadMedia('liminal-pfp', state.file, 'gif');
-        if (cropState !== state || state.epoch !== profileEditorEpoch) return;
+        if (cropState !== state) return;
       }
       if (!url) throw new Error('No GIF to crop');
       pendingBanner = JSON.stringify({
@@ -19608,8 +19201,7 @@ void main() {
         }
         return;
       }
-      const state = cropState;
-      const { file, kind } = state;
+      const { file, kind } = cropState;
       const isPfp = kind === 'pfp';
       const crop = {
         zoom: Number($('crop-zoom').value),
@@ -19625,21 +19217,16 @@ void main() {
           quality: 0.85,
           crop,
         });
-        if (cropState !== state || state.epoch !== profileEditorEpoch) return;
-        const fallback = profileLookSelection ? undefined : dataUrl;
-        const image = isPfp ? await uploadAvatar(blob, 'jpg', fallback) : { url: await uploadMedia('liminal-pfp', blob, 'jpg', fallback) };
-        if (cropState !== state || state.epoch !== profileEditorEpoch) return;
+        const url = isPfp ? await uploadAvatar(blob, 'jpg', dataUrl) : await uploadMedia('liminal-pfp', blob, 'jpg', dataUrl);
         if (isPfp) {
-          pendingPfp = image.url;
-          pendingPfpThumbnail = image.thumbnail;
+          pendingPfp = url;
           refreshPfpPreview();
         } else {
-          pendingBanner = image.url;
+          pendingBanner = url;
           refreshBannerPreview();
         }
         const saved = await saveProfile();
         if (!saved) throw new Error('Profile update failed');
-        if (cropState !== state) return;
         $('crop-dialog').close();
         cropState = null;
       } catch {
@@ -19660,9 +19247,16 @@ void main() {
       $('set-pfp-file').value = '';
       $('set-banner-file').value = '';
     }
-    function readProfileForm() {
+    function saveProfile() {
+      clearTimeout(profileSaveTimer);
+      const revision = ++profileSaveRevision;
+      const displayName = $('set-display-name').value.trim();
+      if (!displayName) {
+        $('profile-save-status').textContent = 'Display name cannot be empty.';
+        return Promise.resolve(false);
+      }
       const patch = {
-        display_name: $('set-display-name').value.trim().slice(0, 40),
+        display_name: displayName.slice(0, 40),
         pfp: pendingPfp || '',
         pfp_thumbnail: pendingPfpThumbnail || '',
         banner: pendingBanner || '',
@@ -19671,76 +19265,36 @@ void main() {
         bio: $('set-bio').value.slice(0, 150),
         tag: $('set-tag').value.slice(0, 20),
       };
-      if (profileLookSelection || profileExtrasSupported) patch.profile_extras = readProfileExtras();
-      return patch;
-    }
-
-    function saveProfile() {
-      clearTimeout(profileSaveTimer);
-      profileSaveTimer = null;
-      if (!profileFormReady) return Promise.resolve(false);
-      const revision = ++profileSaveRevision;
-      const status = $('profile-save-status');
-      const patch = readProfileForm();
-      const id = profileLookSelection;
-      const username = me.username;
-      profileSaveDirty = true;
-      if (!patch.display_name) {
-        status.textContent = 'Display name cannot be empty.';
-        return Promise.resolve(false);
-      }
-      status.textContent = 'Saving changes…';
-      return enqueueProfileSave(async () => {
-        try {
-          if (id) {
-            const look = await fullProfileLook(id, patch);
-            const changes = Object.keys(patch).filter(key => JSON.stringify(patch[key]) !== JSON.stringify(profileLookFormBaseline?.[key]));
-            await writeProfileLooks(config => {
-              const index = config.looks.findIndex(item => item.id === id);
-              if (index < 0) throw new Error('This look was removed.');
-              const updated = { ...look, ...config.looks[index] };
-              for (const key of changes) updated[key] = look[key];
-              config.looks[index] = updated;
-            });
-            profileLookFormBaseline = patch;
-            const option = $('profile-look-select').selectedOptions[0];
-            if (option?.value === id) {
-              const looks = normalizeProfileLooks(me.profile_looks).looks;
-              const index = looks.findIndex(item => item.id === id);
-              if (index >= 0) option.textContent = `Look ${index + 1} · ${looks[index].display_name}`;
-            }
-          } else {
-            const { data, error } = await updateOwnProfile(patch);
-            if (error) throw new Error('Could not save your profile. Try again.');
-            handleProfileChange({ new: { ...patch, ...data, username } });
-            const saved = { bio: patch.bio, banner: patch.banner, ...(patch.profile_extras ? { profile_extras: patch.profile_extras } : {}) };
-            Object.assign(me, saved);
-            Object.assign(profiles.get(username), saved);
-            profileDetailLoaded.add(username);
-            broadcastProfileUpdated();
-          }
-          if (revision === profileSaveRevision) {
-            profileSaveDirty = false;
-            status.textContent = 'All changes saved.';
-          }
-          return true;
-        } catch (error) {
-          if (revision === profileSaveRevision) status.textContent = error?.message || 'Could not save changes. Try again.';
+      if (profileExtrasSupported) patch.profile_extras = readProfileExtras();
+      $('profile-save-status').textContent = 'Saving changes...';
+      profileSaveChain = profileSaveChain.catch(() => {}).then(async () => {
+        const { data, error } = await updateOwnProfile(patch);
+        if (error) {
+          if (revision === profileSaveRevision) $('profile-save-status').textContent = 'Could not save changes.';
+          toast({ type: 'error', text: 'Could not save your profile.' });
           return false;
         }
+        handleProfileChange({ new: { ...patch, ...data, username: me.username } });
+        const saved = { bio: patch.bio, banner: patch.banner, ...(patch.profile_extras ? { profile_extras: patch.profile_extras } : {}) };
+        Object.assign(me, saved);
+        Object.assign(profiles.get(me.username), saved);
+        profileDetailLoaded.add(me.username);
+        broadcastProfileUpdated();
+        if (revision === profileSaveRevision) $('profile-save-status').textContent = 'All changes saved.';
+        return true;
       });
+      return profileSaveChain;
     }
-    let pendingProfileAccent = '', pendingProfileTimezone = '';
-    function populateProfileExtras(profile) {
-      const extras = normalizeProfileExtras(profile.profile_extras);
-      const unavailable = !profileLookSelection && profileExtrasSupported === false;
+    let pendingProfileAccent = '';
+    function populateProfileExtras() {
+      const extras = normalizeProfileExtras(me.profile_extras);
+      const unavailable = profileExtrasSupported === false;
       qsa('#set-pronouns, #set-bday-month, #set-bday-day, #set-show-time, #set-links input, #set-profile-accent, #set-profile-accent-clear').forEach(el => { el.disabled = unavailable; });
       $('set-links-help').textContent = unavailable ? 'Profile extras arrive with the next server update.' : 'Up to three https links, shown on your profile.';
       $('set-pronouns').value = extras.pronouns || '';
       $('set-bday-month').value = extras.birthday ? String(extras.birthday.m) : '';
       $('set-bday-day').value = extras.birthday ? String(extras.birthday.d) : '';
       $('set-show-time').setAttribute('aria-checked', String(!!extras.show_time));
-      pendingProfileTimezone = extras.timezone || '';
       qsa('#set-links .inline-fields').forEach((row, i) => {
         qs('[data-link-label]', row).value = extras.links?.[i]?.label || '';
         qs('[data-link-url]', row).value = extras.links?.[i]?.url || '';
@@ -19757,7 +19311,7 @@ void main() {
       if (m && d) out.birthday = { m, d };
       if ($('set-show-time').getAttribute('aria-checked') === 'true') {
         out.show_time = true;
-        if (pendingProfileTimezone) out.timezone = pendingProfileTimezone;
+        try { out.timezone = Intl.DateTimeFormat().resolvedOptions().timeZone; } catch {}
       }
       const links = qsa('#set-links .inline-fields').map(row => {
         const url = qs('[data-link-url]', row).value.trim();
@@ -19774,9 +19328,7 @@ void main() {
     }
     function scheduleProfileSave() {
       clearTimeout(profileSaveTimer);
-      profileSaveDirty = true;
-      profileSaveRevision++;
-      $('profile-save-status').textContent = 'Waiting to save…';
+      $('profile-save-status').textContent = 'Waiting to save...';
       profileSaveTimer = setTimeout(() => { saveProfile(); }, 500);
     }
     function renderSettingsStatusOptions() {
@@ -21946,7 +21498,6 @@ void main() {
         setSettingsTab(tabs[next].dataset.tab);
         tabs[next].focus();
       });
-      wireProfileLooksEditor();
       $('set-pfp-preview').addEventListener('click', () => $('set-pfp-file').click());
       $('set-pfp-btn').addEventListener('click', () => $('set-pfp-file').click());
       $('set-pfp-gif-btn').addEventListener('click', () => openGifPicker('', 'pfp'));
@@ -22057,7 +21608,6 @@ void main() {
       $('set-show-time').addEventListener('click', () => {
         const on = $('set-show-time').getAttribute('aria-checked') !== 'true';
         $('set-show-time').setAttribute('aria-checked', String(on));
-        if (on) pendingProfileTimezone = Intl.DateTimeFormat().resolvedOptions().timeZone || '';
         scheduleProfileSave();
       });
       $('set-profile-accent').addEventListener('input', () => { pendingProfileAccent = $('set-profile-accent').value; scheduleProfileSave(); });

@@ -21,7 +21,7 @@ try{
   if(url.includes('/object/info/public/')){metadataReads++;return route.fulfill({contentType:'application/json',body:JSON.stringify({etag:version})});}
   if(url.includes('/object/public/liminal-apps/chat.html')){
    downloads++;
-   return route.fulfill({contentType:'text/html',body:`<html><body data-version="${version}">https://trsirhyucncmyyfyiuje.supabase.co<script>parent.postMessage({type:'liminal:chat:ready'},'*')</script></body></html>`});
+   return route.fulfill({contentType:'text/html',body:`<html><body data-version="${version}">https://qxmrbfezwxhmzrrfnwsp.supabase.co<script>parent.postMessage({type:'liminal:chat:ready'},'*')</script></body></html>`});
   }
   return route.abort();
  });

@@ -6,7 +6,7 @@ import vm from 'node:vm';
 const html=await readFile(new URL('../Chat/liminal-chat-launcher.html',import.meta.url),'utf8');
 const source=[...html.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/g)].at(-1)[1]
   .replace(/\nboot\(\);\nwatchForceRefresh\(\);\s*$/,'');
-const chat='<html>https://trsirhyucncmyyfyiuje.supabase.co liminal:chat:ready</html>';
+const chat='<html>https://qxmrbfezwxhmzrrfnwsp.supabase.co liminal:chat:ready</html>';
 function harness(fetcher=async url=>url.includes('/object/info/public/')?Response.json({etag:'fixture-v1'}):new Response(chat)){
   const elements=new Map(),listeners=new Map(),requests=[],timers=new Map();let id=0;
   const element=key=>{

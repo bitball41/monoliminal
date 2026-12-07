@@ -408,8 +408,8 @@
           <div class="me-role" id="aside-role"></div>
         </div>
         <div class="aside-links">
-          <a href="../Chat/liminal-chat-launcher.html"><svg class="icon"><use href="#i-content"/></svg>Chat</a>
-          <a href="../Games/liminal-games-launcher.html"><svg class="icon"><use href="#i-devtools"/></svg>Games</a>
+          <a href="https://qxmrbfezwxhmzrrfnwsp.supabase.co/storage/v1/object/public/liminal-apps/liminal-chat-launcher.html"><svg class="icon"><use href="#i-content"/></svg>Chat</a>
+          <a href="https://qxmrbfezwxhmzrrfnwsp.supabase.co/storage/v1/object/public/liminal-apps/games.html"><svg class="icon"><use href="#i-devtools"/></svg>Games</a>
         </div>
         <button class="ghost" id="sign-out" type="button"><svg class="icon"><use href="#i-signout"/></svg>Sign out</button>
         <p class="signout-note">Signs this browser out of chat too.</p>
@@ -733,13 +733,8 @@
   <script>
     const SUPABASE_URL = "https://qxmrbfezwxhmzrrfnwsp.supabase.co";
     const FUNCTION_URL = SUPABASE_URL + "/functions/v1/admin-deploy";
-    const EDGE_FUNCTIONS_READY = false;
-    async function sendDeploymentRequest(options) {
-      if (!EDGE_FUNCTIONS_READY) throw new Error("Storage publishing and rollback aren’t enabled on this project yet.");
-      return fetch(FUNCTION_URL, options);
-    }
     const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_yvvqDCsBapN3zatLQOjIaA_I4Amj1bc";
-    const ADMIN_CACHE_KEY = "liminal_control_session_qxmrbfezwxhmzrrfnwsp";
+    const ADMIN_CACHE_KEY = "liminal_control_session";
     const sb = window.supabase?.createClient ? window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
       auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false, storage: localStorage }
     }) : null;
@@ -928,7 +923,6 @@
       return task.promise;
     }
     async function callChatAuth(payload) {
-      if (!EDGE_FUNCTIONS_READY) throw new Error("Account management isn’t enabled on this project yet.");
       const { data: sessionData } = await sb.auth.getSession();
       const token = sessionData.session?.access_token;
       if (!token) throw new Error("Signed-in session required");
@@ -1549,7 +1543,7 @@
         form.append("app", activeDeployApp);
         form.append("version", version);
         form.append("notes", $("deploy-notes").value.trim());
-        const response = await sendDeploymentRequest({
+        const response = await fetch(FUNCTION_URL, {
           method: "POST",
           headers: { apikey: SUPABASE_PUBLISHABLE_KEY, "x-admin-token": admin.token },
           body: form
@@ -1573,7 +1567,7 @@
       const app = DEPLOY_APPS[appKey] || DEPLOY_APPS.chat;
       if (!await dialog({ title: "Roll back " + app.label, message: "Replace live " + app.file + " with " + version + "?", okLabel: "Roll back", danger: true })) return;
       try {
-        const response = await sendDeploymentRequest({
+        const response = await fetch(FUNCTION_URL, {
           method: "POST",
           headers: { apikey: SUPABASE_PUBLISHABLE_KEY, "Content-Type": "application/json", "x-admin-token": admin.token },
           body: JSON.stringify({ action: "rollback", app: appKey, storage_path: path, version, notes: "Rollback to " + version })
