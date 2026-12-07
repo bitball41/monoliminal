@@ -143,6 +143,7 @@ function chatPresence() {
   vm.runInContext(
     section('    const LIVE_PRESENCE_TOPIC =', '    let memberListSignature =') + '\n' +
     section('    function effectiveMyStatus()', '    function indexMessage(') + '\n' +
+    section('    const MAX_PROFILE_LOOKS =', '    function displayNameHtml(') + '\n' +
     section('    function setupLivePresence(', '    function realtimeHealthy(') + '\n' +
     section('    async function wakeAndSync()', '    function patchPresenceDots(') + '\n' +
     section('    async function signOut()', '    /* ============================= 8. BOOT APP') + '\n' +

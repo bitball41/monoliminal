@@ -154,6 +154,7 @@ function profileChanges() {
     displayNameOf: p => p.display_name, displayNameHtml: p => p.display_name, dmTopicText: p => p.custom_status || '',
   });
   vm.runInContext(section('    let memberRenderFrame =', '    function handleMessageChange(') + '\n' +
+    section('    const MAX_PROFILE_LOOKS =', '    function displayNameHtml(') + '\n' +
     section('    function handleProfileChange(', '    function refreshTimelineForAuthor('), context);
   return { context, rows, frames, calls, elements, timeouts,
     flush() { const jobs = [...frames.values()]; frames.clear(); jobs.forEach(fn => fn()); } };
