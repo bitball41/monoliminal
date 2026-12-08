@@ -64,6 +64,7 @@ test('message reads time out, preserve an existing cancellation, and leave mutat
 test('one unread request covers all channels, coalesces refreshes and preserves reads and live arrivals', async () => {
   let calls = 0, release, now = 1_000_000;
   const c = vm.createContext({ console, Date: Object.assign(class extends Date { static now() { return now; } }), me: { username: 'alice' },
+    messageVisibilityGeneration: 0,
     channels: Array.from({ length: 8 }, (_, n) => ({ id: String(n), kind: 'chat' })),
     channelIsVisible: () => true, lastReadAt: {}, unreadCounts: new Map([['c:2', 5]]), updateTabBadge() {},
     forumThreadBoard: new Map(), realtimeHealthy: () => true, LIST_RECONCILE_MS: 300000,
