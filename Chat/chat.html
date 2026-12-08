@@ -16094,6 +16094,15 @@ void main() {
         jobs.push(loadPins());
       } else pinsState = null;
 
+      const archive = $('deleted-message-list');
+      const audit = $('admin-log-list');
+      archive?.replaceChildren();
+      audit?.replaceChildren();
+      if ($('settings-dialog').open) {
+        if (archive?.getClientRects().length) jobs.push(loadDeletedMessages());
+        if (audit?.getClientRects().length) jobs.push(loadAdminLogs());
+      }
+
       voice.messages = [];
       voice.messageIds.clear();
       voice.historyLoaded = false;
@@ -20275,8 +20284,10 @@ void main() {
     async function loadDeletedMessages() {
       const list = $('deleted-message-list');
       if (!list) return;
+      const generation = messageVisibilityGeneration;
       list.innerHTML = '<div class="picker-note">Loading deleted messages…</div>';
       const { data, error } = await sb.rpc('chat_list_deleted_messages', { p_limit: 150 });
+      if (generation !== messageVisibilityGeneration) return;
       if (error) {
         list.innerHTML = `<div class="picker-note">Could not load deleted messages${error.message ? `: ${esc(error.message)}` : '.'}</div>`;
         return;
@@ -20303,8 +20314,10 @@ void main() {
     async function loadAdminLogs() {
       const list = $('admin-log-list');
       if (!list) return;
+      const generation = messageVisibilityGeneration;
       list.innerHTML = '<div class="picker-note">Loading logs…</div>';
       const { data, error } = await sb.rpc('chat_list_admin_audit', { p_limit: 150 });
+      if (generation !== messageVisibilityGeneration) return;
       if (error) {
         list.innerHTML = `<div class="picker-note">Could not load logs${error.message ? `: ${esc(error.message)}` : '.'}</div>`;
         return;
