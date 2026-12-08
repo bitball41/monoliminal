@@ -7959,8 +7959,7 @@ void main() {
     function canManageStaffRoles() { return myStaffRank() >= 5; }
     // Super Mega Tuff Co-owner (20261117183155): PomKnee only. Untouchable
     // (no ban, timeout, kick or delete), clears anyone's timeout, publishes
-    // announcements and skips spam limits. Only the owner
-    // can change the role. The server enforces all of it.
+    // announcements. Only the owner can change the role.
     const SMT_ROLE = 'super_mega_tuff_co_owner';
     // Phoenix (20261118032602): Kirk only, tied with the Super Mega Tuff
     // Co-owner and given every one of its powers. Each role has one holder.
@@ -11946,11 +11945,9 @@ void main() {
         });
       }
     }
-    // 30 seconds off after a burst: members after 5 messages in 5 seconds,
-    // the Super Mega Tuff Co-owner after 15. The Phoenix has no cooldown.
+    // A sixth message within five seconds starts a 30-second cooldown.
     function spamGuard() {
-      if (isPhoenix()) return true;
-      const burst = isSuperMegaTuff() ? 15 : 5, rest = 30000;
+      const burst = 5, rest = 30000;
       const now = Date.now();
       if (now < cooldownUntil) {
         toast({ type: 'warning', text: `Slow down — you can send again in ${fmtCountdown(cooldownUntil - now)}.` });
@@ -11967,7 +11964,7 @@ void main() {
       return true;
     }
     function gifGuard() {
-      const limit = isSuperMegaTuff() ? 5 : 2;
+      const limit = 2;
       const now = Date.now();
       gifTimestamps = gifTimestamps.filter(t => now - t < 5000);
       if (gifTimestamps.length >= limit) {

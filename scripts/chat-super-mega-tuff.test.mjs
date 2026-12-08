@@ -129,36 +129,24 @@ test('it publishes announcements but no other owner settings', async () => {
   } finally { await db.close(); }
 });
 
-test('it spams with lighter limits, QuoteBot included; everyone else keeps the normal ones', async () => {
+test('the Super Mega Tuff Co-owner and members share the QuoteBot limits', async () => {
   const { db, call } = await setup();
   try {
     const srcs = [];
-    for (let i = 0; i < 31; i++) srcs.push((await call('alice', `insert into public.messages(channel_id,sender,content,type) values('general','alice',$1,'text') returning id`, ['quote me ' + i]))[0].id);
+    for (let i = 0; i < 11; i++) srcs.push((await call('alice', `insert into public.messages(channel_id,sender,content,type) values('general','alice',$1,'text') returning id`, ['quote me ' + i]))[0].id);
     await db.query(`insert into public.app_settings(key,value) values('slow_mode_seconds','30') on conflict (key) do update set value=excluded.value`);
-    for (let i = 0; i < 8; i++) {
-      await call('PomKnee', `insert into public.messages(channel_id,sender,content,type) values('general','PomKnee',$1,'text')`, ['spam ' + i]);
+    for (const name of ['PomKnee', 'bob']) {
+      const age = secs => db.query(`update private.chat_quote_requests set created_at = created_at - make_interval(secs => $1) where requester=$2`, [secs, name]);
+      const quote = id => call(name, `select public.chat_post_quote($1,'classic')`, [id]);
+      await quote(srcs[0]);
+      await age(6);
+      await assert.rejects(quote(srcs[1]), /few seconds/);
+      await age(65);
+      await assert.rejects(quote(srcs[0]), /just quoted/);
+      for (const id of srcs.slice(1, 10)) { await quote(id); await age(31); }
+      await assert.rejects(quote(srcs[10]), /a lot of quotes/);
     }
-    const age = secs => db.query(`update private.chat_quote_requests set created_at = created_at - make_interval(secs => $1)`, [secs]);
-    const quote = id => call('PomKnee', `select public.chat_post_quote($1,'classic')`, [id]);
-    // 1 second between quotes (members: 5).
-    await quote(srcs[0]);
-    await assert.rejects(quote(srcs[1]), /few seconds/);
-    await age(1.5);
-    // The same message once a minute (members: 10 minutes).
-    await assert.rejects(quote(srcs[0]), /just quoted/);
-    await age(60);
-    await quote(srcs[0]);
-    // 30 per 10 minutes (members: 10).
-    for (let i = 1; i < 28; i++) { await age(1.5); await quote(srcs[i]); }
-    await age(1.5);
-    await quote(srcs[28]);
-    await age(1.5);
-    await assert.rejects(quote(srcs[29]), /a lot of quotes/);
-    assert.equal((await db.query(`select count(*)::int n from public.messages where sender='QuoteBot'`)).rows[0].n, 30);
-    const src = srcs[0];
-    await call('bob', `select public.chat_post_quote($1,'classic')`, [src]);
-    await assert.rejects(call('bob', `select public.chat_post_quote($1,'classic')`, [src]), /few seconds/);
-    await assert.rejects(call('alice', `insert into public.messages(channel_id,sender,content,type) values('general','alice','again','text')`), /Slow mode/);
+    assert.equal((await db.query(`select count(*)::int n from public.messages where sender='QuoteBot'`)).rows[0].n, 20);
   } finally { await db.close(); }
 });
 

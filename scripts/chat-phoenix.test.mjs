@@ -120,7 +120,7 @@ test('only Conno can ban, time out or kick Kirk; PomKnee and Kirk cannot moderat
   } finally { await db.close(); }
 });
 
-test('Kirk clears timeouts, publishes announcements and has lighter QuoteBot limits', async () => {
+test('Kirk clears timeouts, publishes announcements and follows standard QuoteBot limits', async () => {
   const { db, call, profile } = await setup();
   try {
     await db.query(`update public.profiles set timeout_until=now()+interval '1 hour', timeout_by='owner' where username in ('alice','coowner')`);
@@ -138,7 +138,9 @@ test('Kirk clears timeouts, publishes announcements and has lighter QuoteBot lim
     await call('kirk', `select public.chat_post_quote($1,'classic')`, [a]);
     await assert.rejects(call('kirk', `select public.chat_post_quote($1,'classic')`, [b]), /few seconds/);
     await db.query(`update private.chat_quote_requests set created_at = created_at - interval '1.5 seconds'`);
-    await call('kirk', `select public.chat_post_quote($1,'classic')`, [b]); // members wait 5 seconds
+    await assert.rejects(call('kirk', `select public.chat_post_quote($1,'classic')`, [b]), /few seconds/);
+    await db.query(`update private.chat_quote_requests set created_at = created_at - interval '4 seconds'`);
+    await call('kirk', `select public.chat_post_quote($1,'classic')`, [b]);
   } finally { await db.close(); }
 });
 

@@ -11,6 +11,34 @@ function section(start, end) {
 }
 const deferred = () => { let resolve; const promise = new Promise(r => { resolve = r; }); return { promise, resolve }; };
 
+test('message bursts and GIF sends use the same cooldowns for every role', () => {
+  const guards = section('    function spamGuard()', '    /* ============================= 15. SENDING');
+  for (const role of ['member', 'owner', 'phoenix', 'super_mega_tuff_co_owner']) {
+    let now = 10000;
+    const c = vm.createContext({
+      Date: { now: () => now },
+      toast() {},
+      fmtCountdown: () => '',
+      sendTimestamps: [],
+      gifTimestamps: [],
+      cooldownUntil: 0,
+      isPhoenix: () => role === 'phoenix',
+      isSuperMegaTuff: () => ['phoenix', 'super_mega_tuff_co_owner'].includes(role),
+    });
+    vm.runInContext(guards, c);
+    for (let i = 0; i < 5; i++) assert.equal(c.spamGuard(), true, role);
+    assert.equal(c.spamGuard(), false, role);
+    assert.equal(c.gifGuard(), true, role);
+    assert.equal(c.gifGuard(), true, role);
+    assert.equal(c.gifGuard(), false, role);
+    now += 5000;
+    assert.equal(c.spamGuard(), false, role);
+    assert.equal(c.gifGuard(), true, role);
+    now += 25000;
+    assert.equal(c.spamGuard(), true, role);
+  }
+});
+
 test('boot paints and opens the first conversation while optional services remain stalled', async () => {
   const calls = [], extras = deferred();
   const c = vm.createContext({

@@ -3,6 +3,15 @@
 Corazon Chat is part of the Corazon platform by Crimson Heart. It was
 previously called Liminal Chat.
 
+## Spam limits by role
+
+Every role uses the standard limits. A sixth message within five seconds
+starts a 30-second cooldown, and the GIF picker allows two sends in five
+seconds. QuoteBot allows up to ten quotes in ten minutes, at least five
+seconds between quotes (or the configured slow mode if longer, capped at five
+minutes), and one quote of the same message in ten minutes. The earlier
+role-specific limits below describe historical behavior.
+
 ## Troll menu removed (2026-11-20)
 
 The troll menu, profile actions, hidden title trigger, effects, send interference
