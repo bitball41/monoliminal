@@ -5,6 +5,7 @@ Tracked deployed source:
 - `liminal-drive`: public listing, safe source previews, range requests, and short-lived R2 download redirects. File downloads go directly from R2 to the browser; previews remain sandboxed through the function.
 - `liminal-drive-admin`: verified Liminal profiles, role-based uploads, signed URLs, multipart uploads, folders, and file management.
 - `chat-auth`: shared Chat account signup, self-deletion, authorized password resets and owner test-account management.
+- `klipy-gifs`: signed-in Chat GIF search and trending. Set `KLIPY_API_KEY` in the live project's Edge Function Secrets. Deploy `index.ts` with gateway JWT verification disabled because the handler verifies user tokens against Supabase Auth before calling Klipy.
 
 Both functions keep R2 credentials server-side. Their `shared.ts` files use the deployed function's existing environment variables; never commit their values.
 `liminal-drive` is public (`verify_jwt: false`). `liminal-drive-admin` requires JWT verification and separately validates the user and current database profile.
