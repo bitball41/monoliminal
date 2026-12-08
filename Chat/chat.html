@@ -7391,6 +7391,7 @@ void main() {
     let currentView = { type: 'channel', id: 'general' };
     const msgCache = new Map();
     const msgById = new Map();
+    let messageVisibilityGeneration = 0;
     const messageLoadErrors = new Map();
     const pollCache = new Map();
     const pollBusy = new Set();
@@ -7764,6 +7765,11 @@ void main() {
       if (!tab.view) { showWorkspaceHome(key); return; }
       if (!workspaceViewValid(tab.view)) { closeWorkspaceTab(key); return; }
       workspaceActive = key;
+      if (isForumThreadView(tab.view) && !tab.view.thread) {
+        void refreshVisibleForumThread(tab.view, messageVisibilityGeneration, () => workspaceActive === key)
+          .then(view => { if (view && workspaceActive === key) void openView(view); });
+        return;
+      }
       openView({ ...tab.view });
     }
     function closeWorkspaceTab(key) {
@@ -9629,18 +9635,19 @@ void main() {
 
     async function loadDms() {
       const actor = me?.username;
-      if (loadDms.pending?.actor === actor) return loadDms.pending.promise;
+      const generation = messageVisibilityGeneration;
+      if (loadDms.pending?.actor === actor && loadDms.pending.generation === generation) return loadDms.pending.promise;
       dmListReadStartedAt = Date.now();
-      const request = { actor };
+      const request = { actor, generation };
       request.promise = (async () => {
       const previousGroups = dms.filter(dm => dm.is_group);
       let { data, error } = await sb.rpc('chat_list_conversations');
       if (error && (error.code === 'PGRST202' || error.code === '42883' || /could not find the function/i.test(error.message || ''))) ({ data, error } = await sb.rpc('chat_list_dm_inbox'));
-      if (me?.username !== actor) return false;
+      if (me?.username !== actor || generation !== messageVisibilityGeneration) return false;
       if (error) {
         logChatWarning('dm-inbox-unavailable', error);
         const fallback = await sb.from('dms').select('*').contains('participants', [me.username]);
-        if (fallback.error) return false;
+        if (fallback.error || me?.username !== actor || generation !== messageVisibilityGeneration) return false;
         dms = (fallback.data || []).map(d => ({ ...d, other: d.is_group ? '' : (d.participants || []).find(u => u !== me.username) || me.username, lastMsg: null, myLastReadAt: null }))
           .filter(d => !isHiddenBot(d.other) && !(d.participants || []).some(isHiddenBot));
         for (const previous of previousGroups) if (!dms.some(dm => dm.id === previous.id)) discardGroupCache(previous.id);
@@ -9685,7 +9692,8 @@ void main() {
     async function hydrateChannelUnreads({ force = false } = {}) {
       if (!me) return;
       const actor = me.username;
-      if (unreadHydration?.actor === actor) return unreadHydration.promise;
+      const generation = messageVisibilityGeneration;
+      if (unreadHydration?.actor === actor && unreadHydration.generation === generation) return unreadHydration.promise;
       if (!force && unreadHydratedActor === actor) {
         const age = Date.now() - unreadHydratedAt;
         // Realtime keeps counts current. Without it, recoveries can repeat every
@@ -9703,9 +9711,10 @@ void main() {
       const starts = new Map(Object.keys(cursors).map(id => [id, { readAt: lastReadAt[`c:${id}`], count: unreadCounts.get(`c:${id}`) || 0 }]));
       const request = {};
       request.actor = actor;
+      request.generation = generation;
       request.promise = (async () => {
         const { data, error } = await sb.rpc('chat_unread_counts', { p_read_cursors: cursors });
-        if (me?.username !== actor) return;
+        if (me?.username !== actor || generation !== messageVisibilityGeneration) return;
         if (error) {
           // Keep a compatibility fallback during the backend-first rollout.
           if (missingSchema(error)) return hydrateChannelUnreadsLegacy();
@@ -10209,6 +10218,7 @@ void main() {
     }
 
     async function openView(view) {
+      const generation = messageVisibilityGeneration;
       const hiddenChannelId = isForumThreadView(view) ? view.forumChannelId : (view.type === 'channel' || view.type === 'forum' ? view.id : '');
       if (hiddenChannelId === FOLLOWING_CHANNEL) {
         const fallback = channels.find(channelIsHome);
@@ -10272,11 +10282,11 @@ void main() {
       renderConversationHeader();
       applyFeatureControls();
 
-      const cached = msgCache.has(key);
+      const cached = msgCache.has(key) && hasMoreMap.has(key);
       if (!cached) {
         renderTimelineSkeleton();
         await loadFreshViewMessages(view);
-        if (viewKey(currentView) !== key) return;
+        if (viewKey(currentView) !== key || generation !== messageVisibilityGeneration) return;
       }
       renderTimeline();
       if (prevView && viewKey(prevView) !== key) {
@@ -10309,6 +10319,7 @@ void main() {
 
     async function fetchMessages(view, beforeIso, page = {}) {
       const key = viewKey(view);
+      const generation = messageVisibilityGeneration;
       const pageSize = PAGE_SIZE;
       let query;
       if (view.type === 'channel') {
@@ -10318,6 +10329,7 @@ void main() {
       }
       if (beforeIso) query = query.lt('created_at', beforeIso);
       const { data, error } = await query.order('created_at', { ascending: false }).limit(pageSize).retry(false);
+      if (generation !== messageVisibilityGeneration) return [];
       if (error) {
         if (!beforeIso) messageLoadErrors.set(key, error);
         toast({ type: 'error', text: 'Could not load messages.' });
@@ -10326,6 +10338,7 @@ void main() {
       if (!beforeIso) messageLoadErrors.delete(key);
       const rows = (data || []).reverse();
       if (view.type === 'channel') await loadPollsForMessages(rows);
+      if (generation !== messageVisibilityGeneration) return [];
       // An older page describes its history context, not the live window. The
       // member may have left before it returned; the live flag must stay.
       if (beforeIso) page.hasMore = (data || []).length === pageSize;
@@ -10343,6 +10356,7 @@ void main() {
       const loadingView = { ...currentView };
       const cache = msgCache.get(key) || [];
       if (!cache.length) return;
+      const generation = messageVisibilityGeneration;
       const btn = $('load-older');
       btn.disabled = true;
       const timeline = $('timeline');
@@ -10355,7 +10369,7 @@ void main() {
         const page = {};
         const older = await fetchMessages(loadingView, cache[0].created_at, page);
         const existing = new Set(cache.map(m => m.id));
-        if (viewKey(currentView) !== key) return;
+        if (viewKey(currentView) !== key || generation !== messageVisibilityGeneration) return;
         const context = { view: loadingView, rows: older.filter(m => !existing.has(m.id)).concat(cache),
           hasOlder: !!page.hasMore, hasNewer: false, busy: false };
         historyContexts.set(key, context);
@@ -11491,11 +11505,13 @@ void main() {
     }
 
     async function loadPollsForMessages(messages, force = false) {
+      const generation = messageVisibilityGeneration;
       const ids = (messages || [])
         .filter(message => message?.type === 'poll' && (force || !pollCache.has(message.id)))
         .map(message => message.id);
       if (!ids.length) return;
       const { data, error } = await sb.rpc('chat_get_polls', { p_message_ids: ids });
+      if (generation !== messageVisibilityGeneration) return;
       if (error) {
         console.error('[liminal] poll load failed', error);
         return;
@@ -12462,33 +12478,36 @@ void main() {
     }
     async function loadFreshViewMessages(view) {
       const key = viewKey(view);
+      const generation = messageVisibilityGeneration;
       loadingViewKeys.add(key);
       let rows = [];
       try {
         rows = await fetchMessages(view, null);
       } finally {
-        const heldIds = new Set((heldLiveMessages.get(key) || []).filter(row => row && !row.deleted).map(row => row.id));
-        commitLoadedView(key, rows);
-        const cache = msgCache.get(key) || [];
-        if (key.startsWith('dm:')) {
-          const dm = dms.find(d => `dm:${d.id}` === key);
-          const last = [...cache].reverse().find(row => row && !row.deleted);
-          if (dm && last && (!dm.lastMsg || String(dm.lastMsg.created_at) <= String(last.created_at))) {
-            dm.lastMsg = last;
-            sortDms();
-            renderDmList();
+        if (generation === messageVisibilityGeneration) {
+          const heldIds = new Set((heldLiveMessages.get(key) || []).filter(row => row && !row.deleted).map(row => row.id));
+          commitLoadedView(key, rows);
+          const cache = msgCache.get(key) || [];
+          if (key.startsWith('dm:')) {
+            const dm = dms.find(d => `dm:${d.id}` === key);
+            const last = [...cache].reverse().find(row => row && !row.deleted);
+            if (dm && last && (!dm.lastMsg || String(dm.lastMsg.created_at) <= String(last.created_at))) {
+              dm.lastMsg = last;
+              sortDms();
+              renderDmList();
+            }
           }
-        }
-        // They left before the thread painted, so the live rows still count as unread.
-        if (viewKey(currentView) !== key && heldIds.size) {
-          cache.forEach(row => {
-            if (!heldIds.has(row.id) || !me || row.sender === me.username || row.deleted) return;
-            if (!readAfter(row.created_at, lastReadAt[key])) return;
-            unreadCounts.set(key, (unreadCounts.get(key) || 0) + 1);
-          });
-          if (key.startsWith('dm:')) renderDmList();
-          else if (key.startsWith('c:')) patchChannelUnread(key.slice(2));
-          updateTabBadge();
+          // They left before the thread painted, so the live rows still count as unread.
+          if (viewKey(currentView) !== key && heldIds.size) {
+            cache.forEach(row => {
+              if (!heldIds.has(row.id) || !me || row.sender === me.username || row.deleted) return;
+              if (!readAfter(row.created_at, lastReadAt[key])) return;
+              unreadCounts.set(key, (unreadCounts.get(key) || 0) + 1);
+            });
+            if (key.startsWith('dm:')) renderDmList();
+            else if (key.startsWith('c:')) patchChannelUnread(key.slice(2));
+            updateTabBadge();
+          }
         }
       }
       return msgCache.get(key) || [];
@@ -14941,14 +14960,16 @@ void main() {
 
     async function loadVoiceChatHistory() {
       if (voice.historyLoaded) return;
+      const generation = messageVisibilityGeneration;
       const { data, error } = await sb.from('messages')
         .select(MESSAGE_COLUMNS).eq('channel_id', VOICE_CHANNEL_ID).eq('deleted', false)
         .order('created_at', { ascending: false }).limit(100);
+      if (generation !== messageVisibilityGeneration) return;
       if (error) {
         $('vc-chat-messages').innerHTML = '<div class="vc-chat-note">Room chat could not be loaded.</div>';
         return;
       }
-      voice.messages = (data || []).reverse();
+      voice.messages = mergeHeldMessages((data || []).reverse(), voice.messages);
       voice.messageIds = new Set(voice.messages.map(message => message.id));
       voice.historyLoaded = true;
       renderVoiceChat();
@@ -14965,11 +14986,12 @@ void main() {
     }
     async function readVoiceChatUpdates() {
       if (!voice.historyLoaded || !me || !sb) return;
+      const generation = messageVisibilityGeneration;
       const last = [...voice.messages].reverse().find(message => message && !message.deleted && message.created_at);
       let query = sb.from('messages').select(MESSAGE_COLUMNS).eq('channel_id', VOICE_CHANNEL_ID).eq('deleted', false);
       if (last?.created_at) query = query.gt('created_at', last.created_at);
       const { data, error } = await query.order('created_at', { ascending: true }).limit(50);
-      if (error || !Array.isArray(data) || !data.length) return;
+      if (generation !== messageVisibilityGeneration || error || !Array.isArray(data) || !data.length) return;
       let added = false;
       data.forEach(message => {
         if (!message?.id || voice.messageIds.has(message.id)) return;
@@ -15215,6 +15237,7 @@ void main() {
       if (chatExtrasPending) return;
       if (subroleReadStartedAt < realtimeAttemptAt) reloadSubroleCatalog();
       if (Math.min(dmListReadStartedAt, groupInviteReadStartedAt) < realtimeAttemptAt) queueConversationRefresh();
+      void reconcileMessageVisibility();
     }
 
     let realtimeStableTimer = 0;
@@ -16003,9 +16026,142 @@ void main() {
       }
     }
 
+    async function refreshMessageVisibility() {
+      const generation = ++messageVisibilityGeneration;
+      const view = currentView;
+      const atBottom = stickyToBottom;
+      const scrollTop = $('timeline').scrollTop;
+      const refreshVoice = voice.historyLoaded || voice.chatOpen || view.id === VOICE_CHANNEL_ID;
+
+      // Server policies decide what remains visible. Keep unsent messages and
+      // draft text, but discard cached content that may no longer be readable.
+      cancelReply();
+      snapshotComposer(view);
+      const drafts = LS.get(DRAFTS_KEY, {}) || {};
+      Object.values(drafts).forEach(draft => { if (draft) draft.reply = null; });
+      LS.set(DRAFTS_KEY, drafts);
+      hidePopovers();
+      if (!$('lightbox').hidden) closeLightbox();
+      clearHistoryContexts();
+      messageJumpRequest++;
+      msgById.clear();
+      for (const [key, rows] of msgCache) {
+        const unsent = rows.filter(row => row.pending || row.failed);
+        unsent.forEach(row => { row.reply_to = null; });
+        if (unsent.length) setViewMessages(key, unsent);
+        else msgCache.delete(key);
+      }
+      loadingViewKeys.clear();
+      heldLiveMessages.clear();
+      messageLoadErrors.clear();
+      hasMoreMap.clear();
+      seenIds.clear();
+      pollCache.clear();
+      unreadCounts.clear();
+      unreadMarker = null;
+      hideNewBadge();
+      forumThreadCache.clear();
+      forumThreadBoard.clear();
+      forumLoads.clear();
+      forumLoadedAt.clear();
+      workspaceTabs.forEach(tab => {
+        if (isForumThreadView(tab.view)) tab.view = { ...tab.view, thread: null };
+      });
+
+      dms.forEach(dm => { dm.lastMsg = null; });
+      inboxHydrateId++;
+      inbox = inbox.filter(item => !item.msgId);
+      saveInbox();
+      renderDmList();
+      renderChannels();
+      const jobs = [
+        loadDms().then(() => {
+          if (generation !== messageVisibilityGeneration) return;
+          renderDmList();
+          if ($('inbox-dialog').open) void hydrateInbox();
+        }),
+        hydrateChannelUnreads({ force: true }),
+      ];
+
+      invalidateSearch();
+      searchRows = [];
+      $('search-results').replaceChildren();
+      if ($('search-dialog').open) jobs.push(runSearch($('search-input').value));
+      pinsRequest++;
+      $('pins-list').replaceChildren();
+      if (pinsState && $('pins-dialog').open) {
+        pinsState = { ...pinsState, rows: [], more: false, busy: false };
+        jobs.push(loadPins());
+      } else pinsState = null;
+
+      voice.messages = [];
+      voice.messageIds.clear();
+      voice.historyLoaded = false;
+      renderVoiceChat();
+      if (refreshVoice) jobs.push(loadVoiceChatHistory());
+
+      if (view.type === 'forum') {
+        renderForumBoard();
+        jobs.push(loadForumThreads(view.id, true).then(() => {
+          if (generation === messageVisibilityGeneration && currentView === view) renderForumBoard();
+        }));
+      } else if (view.type !== 'home' && view.id !== VOICE_CHANNEL_ID && !view.privateCall) {
+        renderTimelineSkeleton();
+        if (isForumThreadView(view)) {
+          $('thread-op').replaceChildren();
+          $('channel-title').textContent = 'Forum post';
+        }
+        jobs.push((async () => {
+          if (isForumThreadView(view) && !await refreshVisibleForumThread(view, generation, () => currentView === view)) return;
+          if (generation !== messageVisibilityGeneration || currentView !== view) return;
+          await loadFreshViewMessages(view);
+          if (generation !== messageVisibilityGeneration || currentView !== view) return;
+          renderTimeline();
+          if (atBottom) scrollToBottom(true);
+          else $('timeline').scrollTop = scrollTop;
+        })());
+      }
+      await Promise.allSettled(jobs);
+    }
+
+    async function refreshVisibleForumThread(view, generation, stillViewing) {
+      const { data, error } = await sb.from('forum_threads').select('*')
+        .eq('id', view.id.slice(FORUM_PREFIX.length)).eq('deleted', false).maybeSingle();
+      if (generation !== messageVisibilityGeneration || !stillViewing()) return null;
+      if (!data || error) {
+        await openForumBoard({ type: 'forum', id: view.forumChannelId });
+        return null;
+      }
+      const active = currentView === view;
+      if (active) {
+        view.thread = data;
+        forumThreadLocked = !!data.locked;
+        $('channel-title').textContent = data.title;
+        renderThreadOp(data, channelById(view.forumChannelId) || {});
+        trackWorkspaceView(view);
+      }
+      return { ...view, thread: data };
+    }
+
+    let messageVisibilityCheckedAt = 0;
+    async function reconcileMessageVisibility() {
+      if (!me || !sb || messageVisibilityCheckedAt >= realtimeAttemptAt) return;
+      messageVisibilityCheckedAt = Date.now();
+      const previous = appSettings.message_visibility_epoch;
+      const actor = me.username;
+      try {
+        const { data } = await sb.from('app_settings').select('key,value')
+          .eq('key', 'message_visibility_epoch').maybeSingle();
+        if (data && me?.username === actor && previous === appSettings.message_visibility_epoch) {
+          handleSettingsChange({ new: data });
+        }
+      } catch {}
+    }
+
     function handleSettingsChange(payload) {
       const row = payload.new;
       if (!row || !row.key) return;
+      const previous = appSettings[row.key];
       appSettings[row.key] = row.value;
       if (row.key === 'co_owners') {
         syncCoOwnerRegistry(row.value);
@@ -16019,12 +16175,10 @@ void main() {
         return;
       }
       if (row.key === 'message_visibility_epoch') {
-        if (canManageShadowbans()) { void loadShadowbans(); return; }
-        // A fresh document discards in-flight history/search/voice reads too.
-        // Preserve drafts and presence; no shadowban identity is broadcast.
-        snapshotComposer(currentView);
-        inbox = inbox.filter(item => !item.msgId); saveInbox();
-        location.reload();
+        if (row.value !== previous && me) {
+          if (canManageShadowbans()) void loadShadowbans();
+          else void refreshMessageVisibility().catch(error => logChatWarning('visibility-refresh', error));
+        }
         return;
       }
       if (row.key === 'force_refresh_at') { handleAppUpdateSignal(row.value); return; }
@@ -16241,6 +16395,7 @@ void main() {
         if (Date.now() - lastCatchUpPollAt < interval) return Promise.resolve();
       }
       if (catchUpPollPromise) return catchUpPollPromise;
+      const generation = messageVisibilityGeneration;
       const view = { ...currentView };
       const key = viewKey(view);
       lastCatchUpPollAt = Date.now();
@@ -16265,7 +16420,7 @@ void main() {
             : sb.from('dm_messages').select(DM_MESSAGE_COLUMNS).eq('dm_id', view.id);
           if (from) query = query.gte('created_at', from);
           const { data } = await query.order('created_at', { ascending: true }).limit(50 + known);
-          if (presenceStopped || presenceLeft) return;
+          if (presenceStopped || presenceLeft || generation !== messageVisibilityGeneration) return;
           (data || []).forEach(m => ingestMessage(m, view.type === 'dm' ? 'dm' : 'channel'));
         } catch {}
       })().finally(() => { catchUpPollPromise = null; });
@@ -20355,13 +20510,14 @@ void main() {
     }
     async function validateAccountInbox() {
       const owner = me?.username;
+      const generation = messageVisibilityGeneration;
       const candidates = inbox.filter(item => item.msgId);
       if (!candidates.length) return;
       // Never redisplay persisted message text until its current access is checked.
       inbox = inbox.filter(item => !item.msgId);
       updateInboxBadge();
       const { data, error } = await sb.rpc('chat_visible_inbox_ids', { p_ids: [...new Set(candidates.map(item => item.msgId))] });
-      if (me?.username !== owner) return;
+      if (me?.username !== owner || generation !== messageVisibilityGeneration) return;
       if (!error && Array.isArray(data)) {
         const visible = new Set(data);
         inbox.push(...candidates.filter(item => visible.has(item.msgId)));
@@ -20576,6 +20732,7 @@ void main() {
     const forumLoads = new Map(), forumLoadedAt = new Map();
     async function loadForumThreads(channelId, force) {
       const actor = me?.username, scope = actor + ':' + channelId;
+      const generation = messageVisibilityGeneration;
       if (forumLoads.has(scope)) return forumLoads.get(scope);
       const ttl = realtimeHealthy() ? LIST_RECONCILE_MS : 20000;
       if (!force && forumThreadCache.has(channelId) && Date.now() - (forumLoadedAt.get(scope) || 0) < ttl) return forumThreadCache.get(channelId);
@@ -20583,13 +20740,13 @@ void main() {
         const { data, error } = await sb.from('forum_threads')
           .select('*').eq('channel_id', channelId).eq('deleted', false)
           .order('pinned', { ascending: false }).order('last_activity_at', { ascending: false }).limit(200).retry(false);
-        if (me?.username !== actor) return [];
+        if (me?.username !== actor || generation !== messageVisibilityGeneration) return [];
         if (error) { logChatWarning('forum-unavailable', error); return forumThreadCache.get(channelId) || []; }
         const rows = data || [];
         forumThreadCache.set(channelId, rows); forumLoadedAt.set(scope, Date.now());
         rows.forEach(t => { if (t?.id) forumThreadBoard.set(t.id, channelId); });
         return rows;
-      })().finally(() => forumLoads.delete(scope));
+      })().finally(() => { if (forumLoads.get(scope) === pending) forumLoads.delete(scope); });
       forumLoads.set(scope, pending); return pending;
     }
 

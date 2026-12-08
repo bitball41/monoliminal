@@ -189,6 +189,44 @@ try {
   await page.locator('[data-workspace-close]').click();
   assert.equal(await page.locator('[data-workspace-tab]').count(),1,'closing last tab opens home');
   assert(await page.locator('#workspace-home').isVisible());
+  await page.evaluate(async () => {
+    const visible = { id: 'still-visible', channel_id: 'general', sender: 'alice',
+      content: 'Still visible', type: 'text', created_at: '2026-10-25T22:00:00Z', reactions: {} };
+    const hidden = { ...visible, id: 'no-longer-visible', content: 'Old cached text' };
+    setViewMessages('c:general', [visible, hidden]);
+    hasMoreMap.set('c:general', false);
+    await openView({ type: 'channel', id: 'general' });
+    window.fixtureDocument = document;
+    window.fixtureView = currentView;
+    window.fixtureVoice = voice.client;
+    let resolveOldRead;
+    const oldRead = new Promise(resolve => { resolveOldRead = resolve; });
+    let messageReads = 0;
+    const from = sb.from;
+    sb.from = table => {
+      if (table !== 'messages') return from(table);
+      const result = ++messageReads === 1 ? oldRead : Promise.resolve({ data: [visible] });
+      const query = new Proxy({}, { get(_, key) {
+        if (key === 'then') return result.then.bind(result);
+        return () => query;
+      } });
+      return query;
+    };
+    presenceLeft = false;
+    presenceStopped = false;
+    const stalePoll = catchUpPoll();
+    $('message-input').value = 'My unsent draft';
+    handleSettingsChange({ new: { key: 'message_visibility_epoch', value: 'fixture-shadowban' } });
+    handleSettingsChange({ new: { key: 'message_visibility_epoch', value: 'fixture-shadowban' } });
+    resolveOldRead({ data: [hidden] });
+    await stalePoll;
+    window.fixtureVisibilityReads = messageReads;
+  });
+  await page.locator('[data-id="still-visible"]').waitFor({ state: 'visible' });
+  assert.equal(await page.locator('[data-id="no-longer-visible"]').count(), 0);
+  assert.equal(await page.locator('#message-input').inputValue(), 'My unsent draft');
+  assert(await page.evaluate(() => document === fixtureDocument && currentView === fixtureView && voice.client === fixtureVoice));
+  assert.equal(await page.evaluate(() => fixtureVisibilityReads), 2, 'duplicate updates share one fresh message read');
   const fresh = await browser.newPage();
   await fresh.route('**/*', route => route.request().url() === 'https://liminal.test/' ? route.fulfill({contentType:'text/html',body:html}) : route.abort());
   await fresh.goto('https://liminal.test/');

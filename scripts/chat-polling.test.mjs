@@ -21,6 +21,7 @@ function chatPolling() {
     me: { username: 'fixture' }, presenceStopped: false, presenceLeft: false,
     currentView: { type: 'channel', id: 'general' }, VOICE_CHANNEL_ID: 'voice',
     MESSAGE_COLUMNS: 'id,created_at', DM_MESSAGE_COLUMNS: 'id,created_at',
+    messageVisibilityGeneration: 0,
     msgCache: new Map(), viewKey: view => `${view.type}:${view.id}`,
     healthy: true,
     realtimeHealthy: () => context.healthy,

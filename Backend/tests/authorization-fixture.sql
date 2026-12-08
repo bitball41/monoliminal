@@ -18,12 +18,12 @@ CREATE TABLE private.chat_upload_grants(storage_path text,consumed_at timestampt
 CREATE TABLE storage.buckets(id text PRIMARY KEY,name text,public boolean DEFAULT false,file_size_limit bigint);
 CREATE TABLE storage.objects(id uuid DEFAULT gen_random_uuid() PRIMARY KEY,bucket_id text,name text,owner_id text);
 ALTER TABLE storage.objects ENABLE ROW LEVEL SECURITY;
-CREATE FUNCTION storage.foldername(text) RETURNS text[] LANGUAGE sql AS $
+CREATE FUNCTION storage.foldername(text) RETURNS text[] LANGUAGE sql AS $$
   SELECT parts[1:cardinality(parts) - 1] FROM (SELECT string_to_array($1, '/') AS parts) path
-$;
-CREATE FUNCTION storage.extension(text) RETURNS text LANGUAGE sql AS $
+$$;
+CREATE FUNCTION storage.extension(text) RETURNS text LANGUAGE sql AS $$
   SELECT reverse(split_part(reverse($1), '.', 1))
-$;
+$$;
 GRANT ALL ON storage.objects TO anon,authenticated,service_role;
 CREATE SCHEMA realtime;
 CREATE TABLE realtime.messages(id uuid DEFAULT gen_random_uuid(),topic text NOT NULL,extension text NOT NULL,

@@ -25,6 +25,7 @@ function wakeFixture() {
     me: { username: 'fixture' }, presenceStopped: false, presenceLeft: false, presenceDegraded: false,
     currentView: { type: 'channel', id: 'general' }, VOICE_CHANNEL_ID: 'voice-chat',
     MESSAGE_COLUMNS: 'id,created_at', DM_MESSAGE_COLUMNS: 'id,created_at',
+    messageVisibilityGeneration: 0,
     msgCache: new Map(), viewKey: view => `c:${view.id}`, healthy: true,
     realtimeHealthy: () => c.healthy, ingestMessage() {}, notePerformanceWork() {},
     refreshSessionQuiet: async () => true, dbUnderPressure: () => false, recoverRealtime: async () => { reads.push('recover'); },
@@ -111,6 +112,7 @@ function subscribeFixture() {
     Date: { now: () => now },
     reloadSubroleCatalog: () => { reads.push('subroles'); },
     queueConversationRefresh: () => { reads.push('conversations'); },
+    reconcileMessageVisibility() {},
     loadMyTrollEffects: () => {},
   });
   // Script-level bindings become context properties the test can set.
@@ -157,7 +159,7 @@ test('the realtime channel marks errors so a same-generation rejoin reconciles',
 
 test('opening a DM for the first time does not re-read the rows it just loaded', () => {
   const open = section('    async function openView(view) {', '    async function fetchMessages(');
-  assert.match(open, /const cached = msgCache\.has\(key\);/);
+  assert.match(open, /const cached = msgCache\.has\(key\) && hasMoreMap\.has\(key\);/);
   assert.match(open, /view\.type === 'dm' && cached && viewKey\(currentView\) === key\) catchUpPoll\(\)/);
 });
 
@@ -165,6 +167,7 @@ test('an older page leaves the live window\'s has-more flag alone', async () => 
   const hasMoreMap = new Map([['c:general', true]]);
   const c = vm.createContext({
     PAGE_SIZE: 60, MESSAGE_COLUMNS: 'id', DM_MESSAGE_COLUMNS: 'id', hasMoreMap, messageLoadErrors: new Map(), newestSeenTs: null,
+    messageVisibilityGeneration: 0,
     viewKey: view => `c:${view.id}`, toast() {}, rememberId() {}, loadPollsForMessages: async () => {},
     sb: { from: () => {
       const query = { select() { return query; }, eq() { return query; }, lt() { return query; },
